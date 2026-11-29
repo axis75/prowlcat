@@ -160,3 +160,7 @@ The scenes use seeded randomness. For each pet, the renderer simulates 2 minutes
 - One pet at a time.
 - The parrot's speech bubble can be cut off at the screen edge.
 - Battery use hasn't been measured on a device. Figures above are from simulation.
+
+## Licence
+
+[MIT](LICENSE)

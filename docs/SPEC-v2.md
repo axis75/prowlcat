@@ -129,3 +129,24 @@ The app reaches the running service through a static reference (`CatService.runn
 Starting an activity from the service relies on Android's exemption from background-activity-start limits
 for services bound by the system, which includes accessibility services. That's my reading of the platform
 rules; it hasn't been verified on the test device yet.
+
+## 9. Change in 2.2 (versionCode 9): no ghost frames when windows move
+**Problem:** brief flashes of the pet behind where it was while it moved. **Cause** (deduced from the design;
+not reproduced on a device): a window's new position is applied by the window manager separately from the
+app's next frame, so for a frame the content drawn for the new position could show at the old one. This
+happened every time the pet window recentred (V1 §9 listed it as a "one-frame jump").
+
+**Fix:** each sprite window (pet and prop) is now two overlay panes, and a pane with the sprite in it is never moved:
+
+1. When the sprite gets within **1.3 ×** the margins of the active pane's edge, the *empty* spare pane is
+   moved to the sprite's position plus a lead of velocity × 0.15 s, capped at 60% of the margins.
+2. The spare becomes active once its on-screen location has changed (and ≥ 16 ms have passed), or after
+   120 ms at most.
+3. The old pane keeps its last frame for one more frame, then is cleared.
+
+The panes differ in height by 1 px so origin calibration (V1 §4.3) can tell them apart. It only uses a pane
+that hasn't moved for 500 ms.
+
+**Measured** (Robolectric, 30 min per species, 120 Hz): average handoff 18–23 ms; the pet was never within
+half a margin of a pane edge (0.000% of frames); frame rates and window-move rates unchanged from §5.1.
+**Cost:** one extra, empty overlay window per sprite (it isn't redrawn except when it's cleared).

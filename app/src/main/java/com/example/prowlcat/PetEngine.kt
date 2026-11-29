@@ -56,12 +56,14 @@ class PetEngine(
     var hitMoves = 0L; private set
     val catMoves get() = catWin.moves
     val propMoves get() = propWin.moves
+    /** Share of pet-window frames where the pet was close enough to the pane edge to risk clipping. */
+    val avgHandoffMs get() = if (catWin.handoffs == 0) 0L else catWin.handoffMsTotal / catWin.handoffs
+    val tightShare get() = if (catWin.frames == 0) 0.0 else catWin.tightFrames.toDouble() / catWin.frames
     private var lastNs = 0L
     private val choreographer = Choreographer.getInstance()
 
     /** Cat window geometry for the scanner's calibration (read from the scan thread). */
-    val catWindowSize get() = catWin.widthPx to catWin.heightPx
-    fun catWindowSnapshot() = Triple(catWin.snapX, catWin.snapY, catWin.lastMovedAt)
+    fun petWindowPanes(): List<PaneInfo> = catWin.panes()
 
     // ---------- lifecycle ----------
 

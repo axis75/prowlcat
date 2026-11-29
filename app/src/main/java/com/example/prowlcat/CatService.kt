@@ -151,14 +151,13 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         scanInFlight = true
         firstUnscannedEventAt = 0L
         val size = screenSize()
-        val (cw, ch) = e.catWindowSize
-        val (lpx, lpy, movedAt) = e.catWindowSnapshot()
+        val panes = e.petWindowPanes()
         val manual = (prefs.getInt(KEY_Y_OFFSET, 0) * dp).toInt()
         scanHandler.post {
             val t0 = SystemClock.elapsedRealtimeNanos()
             val result = runCatching {
                 val ws = windows
-                calibrateOrigin(ws, cw, ch, lpx, lpy, movedAt, size)
+                calibrateOrigin(ws, panes, size)
                 // A positive manual offset moves the cat down.
                 scanner.scan(ws, originX, originY - manual, size.x, size.y)
             }.getOrNull()   // windows can change under us mid-scan; just try again next time
@@ -182,14 +181,17 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
      * Find where overlay-space (0,0) is on screen, in the same coordinates as node bounds, by locating
      * our own cat window in the window list. Only trusted when the window hasn't moved recently.
      */
-    private fun calibrateOrigin(ws: List<AccessibilityWindowInfo>, cw: Int, ch: Int, lpx: Int, lpy: Int, movedAt: Long, size: Point) {
-        if (SystemClock.uptimeMillis() - movedAt < 500) return
+    private fun calibrateOrigin(ws: List<AccessibilityWindowInfo>, panes: List<PaneInfo>, size: Point) {
+        val now = SystemClock.uptimeMillis()
         val r = Rect()
         for (w in ws) {
             if (w.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
             w.getBoundsInScreen(r)
-            if (r.width() == cw && r.height() == ch) {
-                originX = r.left - lpx; originY = r.top - lpy; originSource = "cat window"; return
+            for (p in panes) {
+                // only trust a pane that hasn't moved recently (its reported bounds could be stale)
+                if (r.width() == p.width && r.height() == p.height && now - p.movedAt >= 500) {
+                    originX = r.left - p.lpX; originY = r.top - p.lpY; originSource = "pet window"; return
+                }
             }
             if (r.width() == size.x && r.height() == size.y) {   // the debug window, when shown
                 originX = r.left; originY = r.top; originSource = "debug window"

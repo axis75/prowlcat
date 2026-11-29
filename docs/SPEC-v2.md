@@ -113,3 +113,19 @@ behaviour is random.
 - One character at a time.
 - Flyers can reach ledges anywhere within 1400 dp vertically, so on a tall screen they range much more widely than walkers.
 - The parrot's phrases are fixed English strings.
+
+## 8. Change in 2.1 (versionCode 8, tag `v2.1`): long-press opens the app
+Replaces V1 §6's long-press behaviour.
+
+| Gesture / control | Behaviour |
+|---|---|
+| Long-press the pet | Haptic feedback, then opens the ProwlCat app screen (`FLAG_ACTIVITY_NEW_TASK \| SINGLE_TOP`). The pet stays out |
+| **Put *pet* away / Bring *pet* back** (app) | Toggles the `hidden` preference: removes or restores the pet's windows; no scans or animation while put away. Disabled while the service is off |
+| **Stop service** (app) | Calls `AccessibilityService.disableSelf()` on the running service: the service turns off, as if toggled off in Settings. Logged as "stopped from the app". To restart: Settings → Accessibility → ProwlCat |
+| Opening the app | No longer brings a put-away pet back automatically (V2.0 behaviour); the toggle button does that |
+| Service (re)connects | Still clears `hidden`, so turning the service on always shows the pet |
+
+The app reaches the running service through a static reference (`CatService.running`); they share a process.
+Starting an activity from the service relies on Android's exemption from background-activity-start limits
+for services bound by the system, which includes accessibility services. That's my reading of the platform
+rules; it hasn't been verified on the test device yet.

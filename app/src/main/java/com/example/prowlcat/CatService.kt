@@ -18,7 +18,6 @@ import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
-import android.widget.Toast
 
 /**
  * Accessibility service: keeps the ledge map up to date and hosts the [PetEngine].
@@ -90,6 +89,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         scanThread = HandlerThread("ledge-scan").also { it.start() }
         scanHandler = Handler(scanThread.looper)
         CrashLog.event(this, "service connected")
+        running = this
 
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
@@ -108,9 +108,11 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         val e = PetEngine(this, wm, dp, species,
             onTap = { engine?.brain?.poke() },
             onLongPress = {
+                // Long-press opens the app screen, where the pet can be put away or the service stopped.
+                // (A system-bound accessibility service is allowed to start activities from the background.)
                 engine?.hitTarget?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                prefs.edit().putBoolean(KEY_HIDDEN, true).apply()   // listener calls hideCat()
-                Toast.makeText(this, "${species.label} put away. Open ProwlCat to bring it back.", Toast.LENGTH_SHORT).show()
+                startActivity(Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             })
         e.brain.x = screenSize().x / 2f
         e.attach()
@@ -218,7 +220,15 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         return super.onUnbind(intent)
     }
 
+    /** Called from the app's "Stop service" button: turns this accessibility service off. */
+    fun stopFromApp() {
+        CrashLog.event(this, "stopped from the app")
+        hideCat()
+        disableSelf()
+    }
+
     override fun onDestroy() {
+        running = null
         CrashLog.event(this, "service destroyed")
         main.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }
@@ -229,6 +239,8 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
     }
 
     companion object {
+        /** The connected service, if any (the app and service share a process). */
+        @Volatile var running: CatService? = null; private set
         const val PREFS = "prowlcat"
         const val KEY_SHOW_LEDGES = "show_ledges"
         const val KEY_Y_OFFSET = "y_offset_dp"

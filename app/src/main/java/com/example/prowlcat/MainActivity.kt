@@ -21,6 +21,8 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var log: TextView
+    private lateinit var petButton: Button
+    private lateinit var stopButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +39,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             textSize = 15f
             setPadding(0, pad / 2, 0, pad / 2)
-            text = "Tap your pet to make it walk, run or jump (birds fly). Long-press it to put it away.\n\n" +
+            text = "Tap your pet to make it walk, run or jump (birds fly). Long-press it to open this screen.\n\n" +
                 "If the accessibility toggle is greyed out (Android 13+ sideloaded apps): App info → ⋮ → " +
                 "\"Allow restricted settings\".\n\n" +
                 "If your pet keeps disappearing, set Battery to \"Unrestricted\" in App info."
@@ -51,10 +53,21 @@ class MainActivity : Activity() {
                 setOnClickListener { prefs.edit().putString(CatService.KEY_CHARACTER, sp.id).apply(); refresh() }
             })
         })
-        root.addView(Button(this).apply {
-            text = "Bring it back"
-            setOnClickListener { prefs.edit().putBoolean(CatService.KEY_HIDDEN, false).apply(); refresh() }
-        }, full)
+        petButton = Button(this).apply {
+            setOnClickListener {
+                val hidden = prefs.getBoolean(CatService.KEY_HIDDEN, false)
+                prefs.edit().putBoolean(CatService.KEY_HIDDEN, !hidden).apply(); refresh()
+            }
+        }
+        root.addView(petButton, full)
+        stopButton = Button(this).apply {
+            text = "Stop service"
+            setOnClickListener {
+                CatService.running?.stopFromApp()
+                postDelayed({ refresh() }, 500)
+            }
+        }
+        root.addView(stopButton, full)
         root.addView(Button(this).apply {
             text = "Open accessibility settings"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -91,12 +104,7 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Opening the app brings a put-away cat back out.
-        getSharedPreferences(CatService.PREFS, MODE_PRIVATE).edit().putBoolean(CatService.KEY_HIDDEN, false).apply()
-        refresh()
-    }
+    override fun onResume() { super.onResume(); refresh() }
 
     private fun refresh() {
         val me = ComponentName(this, CatService::class.java).flattenToString()
@@ -110,6 +118,10 @@ class MainActivity : Activity() {
             hidden -> "Service: on. $pet is put away."
             else -> "Service: on. $pet is out."
         } + "   (v" + packageManager.getPackageInfo(packageName, 0).versionName + ")"
+        petButton.text = if (hidden) "Bring $pet back" else "Put $pet away"
+        petButton.isEnabled = enabled
+        stopButton.isEnabled = CatService.running != null
+        stopButton.text = if (CatService.running != null) "Stop service" else "Service stopped (turn on in accessibility settings)"
         log.text = CrashLog.read(this)
     }
 }

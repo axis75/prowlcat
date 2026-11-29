@@ -12,25 +12,27 @@ import kotlin.math.abs
 
 /**
  * Runs the animation loop and owns the overlay windows:
- *  - cat window: small, moves only when the cat nears its edge;
+ *  - pet window: small, moves only when the pet nears its edge;
  *  - prop window: small, exists only while something is being knocked off;
  *  - hit window: invisible touch target over the cat, moved at most 10x/s;
  *  - debug window: full screen, exists only while "show ledges" is on, redrawn only after scans.
  *
  * Frame rate adapts to what the cat is doing (see [targetFps]).
  */
-class CatEngine(
+class PetEngine(
     private val ctx: Context,
     private val wm: WindowManager,
     private val dp: Float,
+    species: Species,
     private val onTap: () -> Unit,
     private val onLongPress: () -> Unit,
 ) : Choreographer.FrameCallback {
-    val brain = CatBrain(dp)
-    private val painter = CatPainter(dp, brain)
+    val brain = PetBrain(dp, species)
+    private val painter = PetPainter.forSpecies(dp, brain)
 
-    private val catWin = SpriteWindow(ctx, wm, (240 * dp).toInt(), (220 * dp).toInt(), anchorY = 0.62f,
-        marginX = (42 * dp).toInt(), marginTop = (62 * dp).toInt(), marginBottom = (12 * dp).toInt()) { c -> painter.drawCat(c) }
+    private val catWin = SpriteWindow(ctx, wm, (240 * dp).toInt(), (230 * dp).toInt(), anchorY = 0.58f,
+        // room below the feet too: tails hang over ledges and the parrot hangs upside down
+        marginX = (44 * dp).toInt(), marginTop = (64 * dp).toInt(), marginBottom = (50 * dp).toInt()) { c -> painter.drawPet(c) }
     private val propWin = SpriteWindow(ctx, wm, (120 * dp).toInt(), (140 * dp).toInt(), anchorY = 0.6f,
         marginX = (18 * dp).toInt(), marginTop = (24 * dp).toInt(), marginBottom = (8 * dp).toInt()) { c -> brain.prop?.let { painter.drawProp(c, it) } }
 
@@ -117,7 +119,7 @@ class CatEngine(
         if (brain.prop?.state == PropState.FALLING) return 60
         return when (brain.pose) {
             Pose.JUMP, Pose.FALL, Pose.RUN -> 60
-            Pose.WALK, Pose.CROUCH, Pose.KNOCK, Pose.BAT, Pose.KNEAD -> 30
+            Pose.WALK, Pose.CROUCH, Pose.KNOCK, Pose.SPECIAL -> 30
             Pose.SIT, Pose.SLEEP -> 12
         }
     }

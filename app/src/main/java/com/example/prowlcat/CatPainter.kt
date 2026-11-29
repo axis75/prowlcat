@@ -2,120 +2,38 @@ package com.example.prowlcat
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
-import kotlin.random.Random
 
-enum class Eyes { OPEN, WIDE, SLEEPY, HAPPY }
-
-/**
- * Draws the cat and props with Canvas shapes. Not a View: the engine calls it from small overlay
- * windows. Coordinates passed in are overlay pixels; drawing allocates nothing per frame.
- */
-class CatPainter(private val dp: Float, private val brain: CatBrain) {
-    private var blinkT = 3f          // < 0 while blinking
-    private var blinkLen = 0.15f     // occasionally a long "slow blink"
-    private var earTwitchT = 5f      // < 0 while an ear is twitching
-
-    // ---- palette ----
+/** The ginger tabby from V1. */
+class CatPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
     private val cFur = Color.rgb(0xF4, 0xA8, 0x5E)
     private val cStripe = Color.rgb(0xD8, 0x7F, 0x3A)
-    private val cCream = Color.rgb(0xFF, 0xF3, 0xE0)
-    private val cLine = Color.rgb(0x5C, 0x38, 0x1C)
-    private val cPink = Color.rgb(0xF7, 0xA8, 0xB8)
-    private val cNose = Color.rgb(0xE8, 0x6F, 0x8A)
-    private val cEye = Color.rgb(0x2A, 0x22, 0x20)
-
-    private fun fill(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c; style = Paint.Style.FILL }
-    private fun stroke(c: Int, w: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = c; style = Paint.Style.STROKE; strokeWidth = w; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
-
-    // Canvas is scaled to dp before drawing, so widths here are in dp.
     private val pFur = fill(cFur)
-    private val pCream = fill(cCream)
-    private val pPink = fill(cPink)
-    private val pNose = fill(cNose)
-    private val pEye = fill(cEye)
-    private val pShine = fill(Color.WHITE)
-    private val pBlush = fill(Color.argb(110, 0xF7, 0x8F, 0xA8))
-    private val pLine = stroke(cLine, 1.5f)
     private val pStripe = stroke(cStripe, 1.6f)
-    private val pEyeLine = stroke(cEye, 1.4f)
-    private val pMouth = stroke(cEye, 0.9f)
-    private val pWhisker = stroke(Color.argb(150, 0x5C, 0x38, 0x1C), 0.7f)
     private val pTailLine = stroke(cLine, 8.5f)
     private val pTailFur = stroke(cFur, 5.5f)
     private val pLegLine = stroke(cLine, 7.5f)
     private val pLegFur = stroke(cFur, 4.6f)
 
-    // props
-    private val pMug = fill(Color.rgb(0x8E, 0xC5, 0xE8))
-    private val pPot = fill(Color.rgb(0xD9, 0x73, 0x4E))
-    private val pLeaf = fill(Color.rgb(0x6C, 0xB8, 0x5A))
-    private val pYarn = fill(Color.rgb(0xC9, 0x8F, 0xE0))
-    private val pYarnLine = stroke(Color.rgb(0x8E, 0x5B, 0xAA), 0.8f)
-    private val pHandle = stroke(cLine, 3.6f)
-    private val pHandleIn = stroke(Color.rgb(0x8E, 0xC5, 0xE8), 1.6f)
-
-    private val zPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x70, 0x90, 0xD0); textSize = 9f; isFakeBoldText = true }
-    private val heartPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xF0, 0x6E, 0x8E); textSize = 8f }
-    private val ledgePaint = Paint().apply { color = Color.argb(160, 255, 0, 160); strokeWidth = 2 * dp }
-    private val debugPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.MAGENTA; textSize = 11 * dp; setShadowLayer(2f, 0f, 0f, Color.WHITE)
-    }
-    private val path = Path()
-    private val oval = RectF()
-
-    /** Advance blink / ear-twitch timers. */
-    fun tick(dt: Float) {
-        blinkT -= dt
-        if (blinkT < -blinkLen) {
-            blinkT = Random.nextFloat() * 4 + 2
-            blinkLen = if (Random.nextFloat() < 0.25f) 0.9f else 0.15f
-        }
-        earTwitchT -= dt
-        if (earTwitchT < -0.25f) earTwitchT = Random.nextFloat() * 6 + 3
-    }
-
-    fun drawLedges(c: Canvas, ledges: List<Ledge>, text: String, height: Int) {
-        for (l in ledges) c.drawLine(l.x1, l.y, l.x2, l.y, ledgePaint)
-        var y = height / 2f
-        for (line in text.split('\n')) { c.drawText(line, 8 * dp, y, debugPaint); y += 14 * dp }
-    }
-
-    /** Draws the cat with its feet at (brain.x, brain.y) in the canvas' current coordinates. */
-    fun drawCat(c: Canvas) {
-        val b = brain
-        val t = b.poseTime
-        c.save()
-        c.translate(b.x, b.y)
-        c.scale(b.facing * dp, dp)   // from here on: units are dp, +x is "forward", y=0 is the floor
-        when (b.pose) {
+    override fun drawPose(c: Canvas, pose: Pose, t: Float) {
+        when (pose) {
             Pose.WALK -> drawStanding(c, walkPhase = t * 9f)
             Pose.CROUCH -> drawStanding(c, crouch = 4f, wiggle = sin(t * 40f) * 1.6f)
             Pose.KNOCK -> drawKnock(c, t)
             Pose.RUN -> drawRun(c, t * 22f)
-            Pose.JUMP -> { val p = b.jumpProgress(); c.rotate(-20f + 40f * p, 0f, -12f); drawStretched(c) }
+            Pose.JUMP -> { val p = brain.jumpProgress(); c.rotate(-20f + 40f * p, 0f, -12f); drawStretched(c) }
             Pose.FALL -> drawStretched(c)
             Pose.SIT -> drawSitting(c, t)
-            Pose.BAT -> drawBat(c, t)
-            Pose.KNEAD -> drawKnead(c, t)
             Pose.SLEEP -> drawSleeping(c, t)
+            Pose.SPECIAL -> if (brain.special == 0) drawKnead(c, t) else drawBat(c, t)
         }
-        c.restore()
     }
 
     // ---------- parts ----------
-
-    private fun oval(c: Canvas, l: Float, t: Float, r: Float, b: Float, p: Paint, outline: Boolean = true) {
-        oval.set(l, t, r, b); c.drawOval(oval, p); if (outline) c.drawOval(oval, pLine)
-    }
 
     private fun leg(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, bean: Boolean = false) {
         c.drawLine(x0, y0, x1, y1, pLegLine); c.drawLine(x0, y0, x1, y1, pLegFur)
@@ -231,15 +149,15 @@ class CatPainter(private val dp: Float, private val brain: CatBrain) {
 
     private fun drawKnock(c: Canvas, t: Float) {
         // reach out and push, pull back, then look at the viewer (head tilt) before the next tap
-        val p = t % CatBrain.KNOCK_CYCLE
-        val reachStart = CatBrain.TAP_AT - 0.2f
+        val p = t % PetBrain.KNOCK_CYCLE
+        val reachStart = PetBrain.TAP_AT - 0.2f
         val ext = when {
             p < reachStart -> 0f
-            p < CatBrain.TAP_AT -> (p - reachStart) / 0.2f
-            p < CatBrain.TAP_AT + 0.25f -> 1f - (p - CatBrain.TAP_AT) / 0.25f
+            p < PetBrain.TAP_AT -> (p - reachStart) / 0.2f
+            p < PetBrain.TAP_AT + 0.25f -> 1f - (p - PetBrain.TAP_AT) / 0.25f
             else -> 0f
         }
-        val look = if (p > 0.65f) sin((p - 0.65f) / (CatBrain.KNOCK_CYCLE - 0.65f) * PI.toFloat()) * 14f else 0f
+        val look = if (p > 0.65f) sin((p - 0.65f) / (PetBrain.KNOCK_CYCLE - 0.65f) * PI.toFloat()) * 14f else 0f
         drawStanding(c, knockExt = ext, headTilt = look)
     }
 
@@ -326,12 +244,7 @@ class CatPainter(private val dp: Float, private val brain: CatBrain) {
         leg(c, 3f, -12f, 3.5f, -0.8f - a)
         leg(c, 7f, -12f, 8.5f, -0.8f - b)
         head(c, 3f, -28f, Eyes.HAPPY, tilt = sin(t * 1.3f) * 3f)
-        // drifting hearts
-        val cycle = (t % 2.2f) / 2.2f
-        heartPaint.alpha = ((1f - cycle) * 255).toInt()
-        c.save(); c.scale(brain.facing, 1f)
-        c.drawText("♥", (12f + cycle * 4f) * brain.facing, -38f - cycle * 12f, heartPaint)
-        c.restore()
+        floatText(c, "♥", 12f, -38f, t, 2.2f, heartPaint)
     }
 
     private fun drawSleeping(c: Canvas, t: Float) {
@@ -345,44 +258,6 @@ class CatPainter(private val dp: Float, private val brain: CatBrain) {
         path.reset(); path.moveTo(-14f, -3f); path.cubicTo(-18f, 1f, -4f, 1.2f, 9f, -1.8f)
         tail(c, path)
         tailTip(c, 10f, -2f, 3.0f)
-        // floating z's (unflip so the letter isn't mirrored)
-        val cycle = (t % 3f) / 3f
-        zPaint.alpha = ((1f - cycle) * 255).toInt()
-        c.save(); c.scale(brain.facing, 1f)
-        c.drawText("z", (14f + cycle * 5f) * brain.facing, -22f - cycle * 14f, zPaint)
-        c.restore()
-    }
-
-    // ---------- props ----------
-
-    fun drawProp(c: Canvas, p: Prop) {
-        val a = p.alpha
-        if (a <= 0f) return
-        val layer = if (a < 1f) c.saveLayerAlpha(null, (a * 255).toInt()) else c.save()
-        c.translate(p.x, p.y)
-        c.scale(dp, dp)
-        c.rotate(p.rot, 0f, -5f)
-        when (p.kind) {
-            0 -> { // mug with a heart
-                c.drawCircle(4.8f, -5.5f, 2.6f, pHandle); c.drawCircle(4.8f, -5.5f, 2.6f, pHandleIn)
-                oval.set(-4.8f, -11f, 4.8f, 0f); c.drawRoundRect(oval, 2f, 2f, pMug); c.drawRoundRect(oval, 2f, 2f, pLine)
-                c.drawCircle(-0.9f, -5.8f, 1.1f, pNose); c.drawCircle(0.9f, -5.8f, 1.1f, pNose)
-                path.reset(); path.moveTo(-1.9f, -5.5f); path.lineTo(0f, -3.4f); path.lineTo(1.9f, -5.5f); path.close(); c.drawPath(path, pNose)
-            }
-            1 -> { // pot plant
-                oval(c, -4.5f, -15f, -0.5f, -7f, pLeaf); oval(c, 0.5f, -16f, 4.5f, -7f, pLeaf); oval(c, -2f, -18f, 2f, -8f, pLeaf)
-                path.reset(); path.moveTo(-5f, -8f); path.lineTo(5f, -8f); path.lineTo(3.8f, 0f); path.lineTo(-3.8f, 0f); path.close()
-                c.drawPath(path, pPot); c.drawPath(path, pLine)
-            }
-            else -> { // ball of yarn
-                c.drawCircle(0f, -5f, 5f, pYarn)
-                path.reset(); path.moveTo(-4f, -8f); path.quadTo(0f, -4f, 3.5f, -1.5f); c.drawPath(path, pYarnLine)
-                path.reset(); path.moveTo(-4.8f, -4f); path.quadTo(-1f, -2f, 1f, 0f); c.drawPath(path, pYarnLine)
-                path.reset(); path.moveTo(-1.5f, -9.8f); path.quadTo(2f, -7f, 4.8f, -5f); c.drawPath(path, pYarnLine)
-                c.drawCircle(0f, -5f, 5f, pLine)
-                path.reset(); path.moveTo(4f, -2f); path.quadTo(8f, 0f, 10f, -0.3f); c.drawPath(path, pYarnLine)
-            }
-        }
-        c.restoreToCount(layer)
+        floatText(c, "z", 14f, -22f, t, 3f, zPaint, rise = 14f)
     }
 }

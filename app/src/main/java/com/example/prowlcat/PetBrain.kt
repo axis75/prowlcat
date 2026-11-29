@@ -5,14 +5,18 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
-enum class Pose { SIT, WALK, RUN, CROUCH, JUMP, FALL, SLEEP, KNEAD, BAT, KNOCK }
+/**
+ * Generic poses. SPECIAL plays species action number [PetBrain.special] (see [Species.specials]).
+ * For flyers, JUMP is a flight between two points and FALL is a flutter down.
+ */
+enum class Pose { SIT, WALK, RUN, CROUCH, JUMP, FALL, SLEEP, KNOCK, SPECIAL }
 
-/** Poses in which the cat is standing on a ledge (and should ride along with it / fall if it vanishes). */
-private val GROUNDED = setOf(Pose.SIT, Pose.WALK, Pose.RUN, Pose.CROUCH, Pose.SLEEP, Pose.KNEAD, Pose.BAT, Pose.KNOCK)
+/** Poses in which the pet is standing on a ledge (and should ride along with it / fall if it vanishes). */
+private val GROUNDED = setOf(Pose.SIT, Pose.WALK, Pose.RUN, Pose.CROUCH, Pose.SLEEP, Pose.KNOCK, Pose.SPECIAL)
 
 enum class PropState { RESTING, FALLING, LANDED }
 
-/** Something small for the cat to push off a ledge. (x, y) = bottom centre. kind picks the drawing. */
+/** Something small for the pet to push off a ledge. (x, y) = bottom centre. kind picks the drawing. */
 class Prop(val kind: Int, var x: Float, var y: Float) {
     var vx = 0f; var vy = 0f; var rot = 0f; var vrot = 0f
     var state = PropState.RESTING
@@ -21,25 +25,30 @@ class Prop(val kind: Int, var x: Float, var y: Float) {
 }
 
 /**
- * Behaviour + physics. Positions are in overlay pixels; (x, y) is the point between the cat's feet.
+ * Behaviour + physics, driven by a [Species] profile. Positions are in overlay pixels;
+ * (x, y) is the point between the pet's feet.
  */
-class CatBrain(private val dp: Float) {
+class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
     var x = 200f; var y = 0f
     var facing = 1f
     var pose = Pose.FALL; private set
     var poseTime = 0f; private set
     var vy = 0f; private set
     var prop: Prop? = null; private set
+    /** Which species special is playing (valid while pose == SPECIAL). */
+    var special = 0; private set
+    /** Random number picked when a special starts, e.g. which phrase a parrot says. */
+    var specialSeed = 0; private set
 
-    val halfWidth = 22 * dp
-    private val walkSpeed = 55 * dp
-    private val runSpeed = 210 * dp
+    val halfWidth = species.halfWidthDp * dp
+    private val walkSpeed = species.walkSpeedDp * dp
+    private val runSpeed = species.runSpeedDp * dp
     private val gravity = 2200 * dp
-    private val maxJumpDx = 260 * dp
-    private val maxJumpUp = 450 * dp
-    private val maxJumpDown = 600 * dp
+    private val maxJumpDx = species.jumpDxDp * dp
+    private val maxJumpUp = species.jumpUpDp * dp
+    private val maxJumpDown = species.jumpDownDp * dp
     private val snapTol = 48 * dp
-    private val pawReach = 24 * dp      // distance from cat centre to the prop it is pushing
+    private val pawReach = (species.halfWidthDp + 2f) * dp   // distance from centre to the prop being pushed
 
     private var ledges: List<Ledge> = emptyList()
     private var ledge: Ledge? = null
@@ -49,7 +58,7 @@ class CatBrain(private val dp: Float) {
     private var screenW = 1000f
     private var screenH = 0f
 
-    // jump parameters
+    // jump / flight parameters
     private var sx = 0f; private var sy = 0f; private var tx = 0f; private var ty = 0f
     private var jDur = 0.5f; private var jH = 0f
 
@@ -60,7 +69,7 @@ class CatBrain(private val dp: Float) {
 
     private fun setPose(p: Pose, t: Float = 0f) { pose = p; poseTime = 0f; timer = t }
 
-    /** Called whenever the screen content is re-scanned. Keeps a grounded cat attached to its ledge. */
+    /** Called whenever the screen content is re-scanned. Keeps a grounded pet attached to its ledge. */
     fun updateLedges(newLedges: List<Ledge>, width: Float, height: Float) {
         ledges = newLedges
         screenW = width
@@ -89,10 +98,13 @@ class CatBrain(private val dp: Float) {
     fun update(dt: Float) {
         poseTime += dt
         when (pose) {
-            Pose.SIT, Pose.SLEEP, Pose.BAT -> { timer -= dt; if (timer <= 0) decide() }
-            Pose.KNEAD -> {
+            Pose.SIT, Pose.SLEEP -> { timer -= dt; if (timer <= 0) decide() }
+            Pose.SPECIAL -> {
                 timer -= dt
-                if (timer <= 0) { if (Random.nextFloat() < 0.5f) setPose(Pose.SLEEP, Random.nextFloat() * 8 + 8) else decide() }
+                if (timer <= 0) {
+                    val s = species.specials[special]
+                    if (Random.nextFloat() < s.sleepAfter) setPose(Pose.SLEEP, rnd(species.sleepMin, species.sleepMax)) else decide()
+                }
             }
             Pose.WALK, Pose.RUN -> {
                 val d = walkTarget - x
@@ -101,7 +113,7 @@ class CatBrain(private val dp: Float) {
                 if (abs(d) <= step) {
                     x = walkTarget
                     val next = afterWalk; afterWalk = null
-                    if (next != null) next() else setPose(Pose.SIT, Random.nextFloat() * 3 + 2)
+                    if (next != null) next() else setPose(Pose.SIT, rnd(2f, 5f))
                 } else x += step * facing
             }
             Pose.KNOCK -> updateKnock()
@@ -113,7 +125,7 @@ class CatBrain(private val dp: Float) {
                 if (p >= 1f) land(findLedgeNear(tx, ty, snapTol))
             }
             Pose.FALL -> {
-                vy += gravity * dt
+                vy = min(vy + gravity * species.fallGravityScale * dt, species.maxFallSpeedDp * dp)
                 val ny = y + vy * dt
                 val hit = ledges.filter { it.covers(x, -halfWidth * 0.3f) && it.y >= y - 1 && it.y <= ny }
                     .minByOrNull { it.y }
@@ -128,10 +140,12 @@ class CatBrain(private val dp: Float) {
         updateProp(dt)
     }
 
+    private fun rnd(a: Float, b: Float) = a + Random.nextFloat() * (b - a)
+
     private fun land(l: Ledge?) {
         if (l == null) { vy = 0f; ledge = null; setPose(Pose.FALL); return }
         ledge = l; y = l.y; vy = 0f
-        setPose(Pose.SIT, Random.nextFloat() * 2 + 1.5f)
+        setPose(Pose.SIT, rnd(1.5f, 3.5f))
     }
 
     private fun walkTo(target: Float, run: Boolean, then: (() -> Unit)? = null) {
@@ -139,30 +153,44 @@ class CatBrain(private val dp: Float) {
         setPose(if (run) Pose.RUN else Pose.WALK)
     }
 
-    private fun decide() {
-        val l = ledge ?: run { setPose(Pose.FALL); return }
-        val lo = l.x1 + halfWidth; val hi = l.x2 - halfWidth
-        val r = Random.nextFloat()
-        when {
-            r < 0.28f && tryJump() -> {}
-            r < 0.45f && hi - lo > halfWidth -> walkTo(lo + Random.nextFloat() * (hi - lo), run = false)
-            r < 0.52f && hi - lo > halfWidth * 4 -> {
-                // zoomies: dash to the far end, sometimes dash back again
-                val far = if (x - lo > hi - x) lo else hi
-                val back = if (far == lo) hi else lo
-                walkTo(far, run = true) {
-                    if (Random.nextFloat() < 0.5f) walkTo(back, run = true) else setPose(Pose.SIT, 2f)
-                }
-            }
-            r < 0.62f && tryKnock(l) -> {}
-            r < 0.70f -> setPose(Pose.BAT, Random.nextFloat() * 2 + 2.5f)
-            r < 0.77f -> setPose(Pose.KNEAD, Random.nextFloat() * 4 + 4)
-            r < 0.88f -> setPose(Pose.SLEEP, Random.nextFloat() * 8 + 6)
-            else -> setPose(Pose.SIT, Random.nextFloat() * 3 + 1)
-        }
+    private fun startSpecial(i: Int) {
+        val s = species.specials[i]
+        special = i; specialSeed = Random.nextInt(1 shl 16)
+        setPose(Pose.SPECIAL, rnd(s.minDur, s.maxDur))
     }
 
-    /** The cat was tapped: walk, run or jump, roughly a third each. Ignored while airborne. */
+    /** Weighted random choice of the next action. Impossible choices fall back to sitting. */
+    private fun decide() {
+        val l = ledge ?: run { setPose(Pose.FALL); return }
+        val sp = species
+        val weights = floatArrayOf(sp.wJump, sp.wWalk, sp.wRun, sp.wKnock, sp.wSleep, sp.wSit) +
+            sp.specials.map { it.weight }.toFloatArray()
+        var r = Random.nextFloat() * weights.sum()
+        var choice = weights.lastIndex
+        for (i in weights.indices) { r -= weights[i]; if (r < 0) { choice = i; break } }
+
+        val lo = max(l.x1 + halfWidth, halfWidth)
+        val hi = min(l.x2 - halfWidth, screenW - halfWidth)
+        val ok = when (choice) {
+            0 -> tryJump()
+            1 -> (hi - lo > halfWidth).also { if (it) walkTo(rnd(lo, hi), run = false) }
+            2 -> if (sp.flies) flyAlong(l) else (hi - lo > halfWidth * 4).also { if (it) zoomies(lo, hi) }
+            3 -> tryKnock(l)
+            4 -> { setPose(Pose.SLEEP, rnd(sp.sleepMin, sp.sleepMax)); true }
+            5 -> { setPose(Pose.SIT, rnd(1f, 4f)); true }
+            else -> { startSpecial(choice - 6); true }
+        }
+        if (!ok) setPose(Pose.SIT, rnd(1f, 3f))
+    }
+
+    /** Dash to the far end of the ledge, and sometimes straight back. */
+    private fun zoomies(lo: Float, hi: Float) {
+        val far = if (x - lo > hi - x) lo else hi
+        val back = if (far == lo) hi else lo
+        walkTo(far, run = true) { if (Random.nextFloat() < 0.5f) walkTo(back, run = true) else setPose(Pose.SIT, 2f) }
+    }
+
+    /** The pet was tapped: walk, run (flyers: fly along the ledge) or jump/fly, roughly a third each. */
     fun poke() {
         if (pose !in GROUNDED || pose == Pose.CROUCH) return
         val l = ledge ?: return
@@ -171,29 +199,36 @@ class CatBrain(private val dp: Float) {
         val lo = max(l.x1 + halfWidth, halfWidth)
         val hi = min(l.x2 - halfWidth, screenW - halfWidth)
         val roomy = hi - lo > halfWidth
+        val fallback = { if (!tryJump()) setPose(Pose.SIT, 2f) }
         when (Random.nextInt(3)) {
-            0 -> if (roomy) walkTo(farPoint(lo, hi), run = false) else if (!tryJump()) setPose(Pose.SIT, 2f)
-            1 -> if (roomy) walkTo(if (x - lo > hi - x) lo else hi, run = true) { setPose(Pose.SIT, 2f) }
-                 else if (!tryJump()) setPose(Pose.SIT, 2f)
-            else -> if (!tryJump()) { if (roomy) walkTo(if (x - lo > hi - x) lo else hi, run = true) else setPose(Pose.SIT, 2f) }
+            0 -> if (roomy) walkTo(farPoint(lo, hi), run = false) else fallback()
+            1 -> when {
+                species.flies -> if (!flyAlong(l)) fallback()
+                roomy -> walkTo(if (x - lo > hi - x) lo else hi, run = true) { setPose(Pose.SIT, 2f) }
+                else -> fallback()
+            }
+            else -> if (!tryJump()) {
+                if (species.flies && flyAlong(l)) Unit
+                else if (roomy) walkTo(if (x - lo > hi - x) lo else hi, run = !species.flies) else setPose(Pose.SIT, 2f)
+            }
         }
     }
 
-    /** A random point on [lo, hi], preferring one well away from where the cat is now. */
+    /** A random point on [lo, hi], preferring one well away from where the pet is now. */
     private fun farPoint(lo: Float, hi: Float): Float {
-        repeat(4) { val t = lo + Random.nextFloat() * (hi - lo); if (abs(t - x) > 40 * dp) return t }
+        repeat(4) { val t = rnd(lo, hi); if (abs(t - x) > 40 * dp) return t }
         return if (x - lo > hi - x) lo else hi
     }
 
     // ---------- knocking things off ledges ----------
 
     private fun tryKnock(l: Ledge): Boolean {
-        if (prop != null || l.width < halfWidth * 4) return false
+        if (species.knockProps.isEmpty() || prop != null || l.width < halfWidth * 4) return false
         // Pick an edge the prop can actually fall off (not the screen edge).
         val edges = listOf(1f to l.x2, -1f to l.x1).filter { (_, e) -> e > 12 * dp && e < screenW - 12 * dp }
         val (d, e) = edges.randomOrNull() ?: return false
         knockDir = d; knockEdge = e
-        val p = Prop(Random.nextInt(3), e - d * 7 * dp, l.y)
+        val p = Prop(species.knockProps.random(), e - d * 7 * dp, l.y)
         prop = p
         walkTo(p.x - d * pawReach, run = false) {
             facing = d; lastTap = -1
@@ -206,16 +241,16 @@ class CatBrain(private val dp: Float) {
         val p = prop
         if (p == null || p.state != PropState.RESTING) { setPose(Pose.SIT, 2.5f); return }
         facing = knockDir
-        val tap = ((poseTime - TAP_AT) / KNOCK_CYCLE).toInt().let { if (poseTime < TAP_AT) -1 else it }
+        val tap = if (poseTime < TAP_AT) -1 else ((poseTime - TAP_AT) / KNOCK_CYCLE).toInt()
         if (tap > lastTap) {
             lastTap = tap
-            p.x += knockDir * (1f + Random.nextFloat() * 2.5f) * dp
+            p.x += knockDir * rnd(1f, 3.5f) * dp
             x = p.x - knockDir * pawReach
             if (knockDir * (p.x - knockEdge) > 0f) {
                 // over it goes
                 p.state = PropState.FALLING; p.age = 0f
-                p.vx = knockDir * 45 * dp; p.vy = -60 * dp; p.vrot = knockDir * (250f + Random.nextFloat() * 200f)
-                setPose(Pose.SIT, Random.nextFloat() * 2 + 2.5f)   // sit and admire the result
+                p.vx = knockDir * 45 * dp; p.vy = -60 * dp; p.vrot = knockDir * rnd(250f, 450f)
+                setPose(Pose.SIT, rnd(2.5f, 4.5f))   // sit and admire the result
             }
         }
     }
@@ -242,7 +277,7 @@ class CatBrain(private val dp: Float) {
         }
     }
 
-    // ---------- jumping ----------
+    // ---------- jumping / flying ----------
 
     private fun tryJump(): Boolean {
         val cur = ledge
@@ -258,17 +293,35 @@ class CatBrain(private val dp: Float) {
             ?: return false
         val lo = max(target.x1 + halfWidth, x - maxJumpDx)
         val hi = min(target.x2 - halfWidth, x + maxJumpDx)
-        sx = x; sy = y
-        tx = if (hi > lo) lo + Random.nextFloat() * (hi - lo) else (target.x1 + target.x2) / 2
-        ty = target.y
+        startArc(if (hi > lo) rnd(lo, hi) else (target.x1 + target.x2) / 2, target.y)
+        return true
+    }
+
+    /** Flyers: hop through the air to the far part of the current ledge. */
+    private fun flyAlong(l: Ledge): Boolean {
+        val lo = max(l.x1 + halfWidth, halfWidth)
+        val hi = min(l.x2 - halfWidth, screenW - halfWidth)
+        if (hi - lo < 60 * dp) return false
+        val t = farPoint(lo, hi)
+        if (abs(t - x) < 40 * dp) return false
+        startArc(t, l.y)
+        return true
+    }
+
+    private fun startArc(toX: Float, toY: Float) {
+        sx = x; sy = y; tx = toX; ty = toY
         val rise = max(0f, sy - ty)
-        jH = 35 * dp + rise * 0.6f
         val dist = kotlin.math.hypot(tx - sx, ty - sy)
-        jDur = 0.35f + dist / (900 * dp)
+        if (species.flies) {
+            jH = 25 * dp + rise * 0.35f
+            jDur = 0.5f + dist / (450 * dp)
+        } else {
+            jH = 35 * dp + rise * 0.6f
+            jDur = 0.35f + dist / (900 * dp)
+        }
         facing = if (tx >= sx) 1f else -1f
         ledge = null
-        setPose(Pose.CROUCH, 0.35f)
-        return true
+        setPose(Pose.CROUCH, species.crouchTime)
     }
 
     private fun gapTo(l: Ledge): Float = when {
@@ -278,10 +331,12 @@ class CatBrain(private val dp: Float) {
     }
 
     /** For previews/tests only. */
-    fun debugSetPose(p: Pose, t: Float) { pose = p; poseTime = t; timer = 1e9f }
+    fun debugSetPose(p: Pose, t: Float, special: Int = 0, seed: Int = 0) {
+        pose = p; poseTime = t; timer = 1e9f; this.special = special; specialSeed = seed
+    }
     fun debugSetProp(p: Prop?) { prop = p }
 
-    /** Progress through the current jump, used to tilt the sprite. */
+    /** Progress through the current jump/flight. */
     fun jumpProgress(): Float = if (pose == Pose.JUMP) min(1f, poseTime / jDur) else 0f
 
     companion object {

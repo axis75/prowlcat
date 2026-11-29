@@ -1,0 +1,115 @@
+# ProwlCat: V2 specification (characters)
+
+Status: **V2** (app version 2.0, versionCode 7, git tag `v2.0`). Builds on [SPEC-v1.md](SPEC-v1.md): everything
+there still applies unless this document changes it. "Measured" means from the test suite, not a real device.
+
+## 1. What's new
+Five selectable characters (cat, dog, otter, owl, parrot), each with its own look, movement style and special
+animations. Only one character is shown at a time; you choose it on the app screen and it switches live.
+
+## 2. Architecture changes
+| V1 | V2 |
+|---|---|
+| `CatBrain` (cat behaviour hard-coded) | `PetBrain(dp, Species)`: same state machine, driven by a `Species` profile |
+| `CatPainter` | `PetPainter` (abstract base: shared palette, eyes, outlines, floating text, speech bubble, props, debug ledges) + `CatPainter`, `DogPainter`, `OtterPainter`, `OwlPainter`, `ParrotPainter` |
+| `CatEngine` | `PetEngine(…, species)` |
+| Poses `… KNEAD, BAT …` | Generic `SPECIAL` pose + `PetBrain.special` (index into `Species.specials`) + `specialSeed` |
+| `Prop` kinds 0–2 | Kinds 0–5 (mug, plant, yarn, ball, bone, cracker) |
+
+New preference: `character` (species id, default `cat`). Changing it rebuilds the engine.
+
+## 3. Species profiles (`Species.kt`, tuning choices)
+| | Cat | Dog | Otter | Owl | Parrot |
+|---|---|---|---|---|---|
+| Half-width (dp) | 22 | 24 | 26 | 16 | 15 |
+| Walk / run (dp/s) | 55 / 210 | 65 / 240 | 45 / 260 (belly slide) | 30 (hop) / flies | 40 (side-step) / flies |
+| Moves between ledges by | jumping | jumping | jumping | flying | flying |
+| Reach: horizontal / up / down (dp) | 260 / 450 / 600 | 220 / 300 / 500 | 200 / 260 / 500 | 700 / 1400 / 1800 | 600 / 1400 / 1800 |
+| Crouch before take-off (s) | 0.35 | 0.30 | 0.30 | 0.20 | 0.15 |
+| Falling | gravity | gravity | gravity | flutter: 0.35 g, max 260 dp/s | flutter: 0.35 g, max 280 dp/s |
+| Knocks off | mug, plant, yarn | ball, bone | n/a | n/a | cracker, mug |
+| Sleep (s) | 6–14 | 8–16 | 8–16 | 8–16 | 6–12 |
+
+**Flight** (owl, parrot) uses the jump arc with height 25 dp + 0.35 × rise and duration 0.5 s + distance / 450 dp/s.
+Walkers keep V1's 35 dp + 0.6 × rise and 0.35 s + distance / 900 dp/s. For flyers, "run" means flying to the far
+part of the current ledge (at least 40 dp away, ledge usable span ≥ 60 dp).
+
+### 3.1 Behaviour weights
+Relative weights. When a sit, sleep or special timer expires, one weighted draw picks the next action. If the
+chosen action isn't possible right now, the pet sits for 1–3 s instead.
+
+| Action | Cat | Dog | Otter | Owl | Parrot |
+|---|---|---|---|---|---|
+| Jump / fly to another ledge | .28 | .18 | .15 | .25 | .25 |
+| Walk | .17 | .18 | .17 | .10 | .12 |
+| Run (zoomies / slide / fly along) | .07 | .12 | .14 | .05 | .06 |
+| Knock something off | .10 | .07 | 0 | 0 | .07 |
+| Sleep | .11 | .10 | .13 | .16 | .08 |
+| Sit | .12 | .06 | .09 | .12 | .07 |
+| Specials | see 3.2 | | | | |
+
+### 3.2 Specials
+| Species | # | Name | Weight | Duration (s) | Animation |
+|---|---|---|---|---|---|
+| Cat | 0 | make biscuits | .07 | 4–8, then 50% sleep | Alternating paws, ^ ^ eyes, hearts |
+| | 1 | bat at the air | .08 | 2.5–4.5 | Paw swipes up and forward, wide eyes |
+| Dog | 0 | wag + pant | .12 | 3–6 | Sitting, fast tail sweep, tongue out, head bob |
+| | 1 | dig | .07 | 3–5 | Chest lowered, front paws scrabble, dirt flies back |
+| | 2 | scratch ear | .05 | 2–3.5 | Back leg scratching behind the ear, blissful eyes |
+| | 3 | play bow | .07 | 2–3.5 | Forearms flat, bum up, tail going, "woof!" |
+| Otter | 0 | juggle a pebble | .12 | 4–7 | Sitting up, pebble arcs between paws over its head |
+| | 1 | groom face | .10 | 3–5 | Paws circling over cheeks |
+| | 2 | crack a shell | .10 | 4–7, then 30% sleep | On its back, rock coming down on a shell on its tummy, "tok" |
+| Owl | 0 | hoot | .10 | 2.5–4 | Puffs up, beak opens, "hoo" |
+| | 1 | head tilt | .14 | 3–5 | Big quizzical tilts (±40°) |
+| | 2 | wing stretch | .08 | 2.5–4 | One wing down and out, alternating sides |
+| Parrot | 0 | dance | .10 | 4–7 | Bobbing and swaying, music notes |
+| | 1 | talk | .10 | 3–4.5 | Speech bubble, beak moving. Phrase chosen by `specialSeed` from: Hello!, Pretty bird!, Cracker?, Whatcha doing?, Hi hi hi!, Love you!, Peekaboo! |
+| | 2 | hang upside down | .08 | 4–8 | Hangs below the ledge by its feet, swinging |
+| | 3 | preen | .07 | 3–5 | Head turned back, nibbling its wing |
+
+### 3.3 Standard poses per species
+| Pose | Dog | Otter | Owl | Parrot |
+|---|---|---|---|---|
+| Sit | Straight front legs, tail sweeping the floor | Upright "sentry" on hind legs | Perched; occasional look-around and tilt | Perched, tail hanging below the ledge |
+| Walk | Trot | Waddle (body rolls ±3°) | Hop | Side-step waddle (rocks ±8°) |
+| Run | Gallop, ears flying, tongue out | Belly slide with speed lines | (flies) | (flies) |
+| Jump / fly | Stretched leap | Dive | Wings flapping | Body level, wings raised to swept back |
+| Fall | Stretched, ears up | Dive | Flutter | Flutter |
+| Sleep | Lying flat, head on paws | On its back, paws together | Fluffed up, tufts drooping | Head tucked back into its feathers |
+| Knock | Nose-nudge (ball/bone) | n/a | n/a | Beak push (cracker/mug) |
+
+## 4. Interaction
+Tap: walk / run / jump, as V1. For flyers, run and jump both fly, so taps split about ⅓ walk / ⅔ fly
+(measured over 600 taps: owl 201 walk / 399 fly, parrot 211 / 389; walkers 188–213 per action).
+Long-press: put away, as V1. The toast names the character.
+
+## 5. Rendering changes
+- Pet window: **240 × 230 dp** (was 240 × 220), feet at 58% height, margins 44 dp sides / 64 dp top /
+  **50 dp bottom** (was 12), so hanging tails and the upside-down parrot aren't clipped.
+- `SPECIAL` runs at 30 fps. Other frame-rate rules as V1.
+
+### 5.1 Measured budget (Robolectric, 30 simulated minutes each, 120 Hz vsync)
+| | Cat | Dog | Otter | Owl | Parrot |
+|---|---|---|---|---|---|
+| Average fps | 25.1 | 25.3 | 22.8 | 25.3 | 31.5 |
+| Pet window moves / min | 27 | 15 | 13 | 20 | 25 |
+| Hit window moves / min | 73 | 69 | 64 | 69 | 99 |
+
+The parrot is highest because flight runs at 60 fps and it flies more. Numbers vary between runs because
+behaviour is random.
+
+## 6. Tests
+| Test | Checks |
+|---|---|
+| `PetBrainTest.everySpeciesRoamsAndUsesItsRepertoire` | For each species, 30 min: grounded only on ledges, visits ≥ 3 ledges, uses walk/jump/sit/sleep/special, plays **every** special, knocks something off if it can |
+| `PetBrainTest.fallsWhenLedgeDisappears` | Each species falls (or flutters) to a lower ledge |
+| `PetBrainTest.pokeMixForEverySpecies` | Tap split per species (see §4) |
+| `PetBrainTest.neverStuckOffScreenOrAtEdge` | Each species: off-screen ledges and rotation |
+| `EngineEfficiencyTest` | Each species: average fps < 40 at 120 Hz |
+| `PetRenderPreview` | One PNG sheet per species with every pose and special (`docs/previews/`) |
+
+## 7. Known limitations (in addition to V1 §9)
+- One character at a time.
+- Flyers can reach ledges anywhere within 1400 dp vertically, so on a tall screen they range much more widely than walkers.
+- The parrot's phrases are fixed English strings.

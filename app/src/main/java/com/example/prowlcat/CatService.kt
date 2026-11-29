@@ -21,7 +21,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 
 /**
- * Accessibility service: keeps the ledge map up to date and hosts the [CatEngine].
+ * Accessibility service: keeps the ledge map up to date and hosts the [PetEngine].
  *
  * Scans of the accessibility tree run on a background thread (they make many cross-process calls),
  * are debounced while the screen is busy, and never run while the screen is off or the cat is put away.
@@ -31,7 +31,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
     private lateinit var pm: PowerManager
     private lateinit var prefs: SharedPreferences
     private lateinit var scanner: LedgeScanner
-    private var engine: CatEngine? = null
+    private var engine: PetEngine? = null
     private var dp = 1f
 
     private val main = Handler(Looper.getMainLooper())
@@ -104,12 +104,13 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
 
     private fun showCat() {
         if (engine != null) return
-        val e = CatEngine(this, wm, dp,
+        val species = Species.byId(prefs.getString(KEY_CHARACTER, null))
+        val e = PetEngine(this, wm, dp, species,
             onTap = { engine?.brain?.poke() },
             onLongPress = {
                 engine?.hitTarget?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 prefs.edit().putBoolean(KEY_HIDDEN, true).apply()   // listener calls hideCat()
-                Toast.makeText(this, "Cat put away. Open ProwlCat to bring it back.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "${species.label} put away. Open ProwlCat to bring it back.", Toast.LENGTH_SHORT).show()
             })
         e.brain.x = screenSize().x / 2f
         e.attach()
@@ -206,6 +207,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
             KEY_SHOW_LEDGES -> { engine?.setShowLedges(p.getBoolean(KEY_SHOW_LEDGES, false)); scheduleScan(0) }
             KEY_Y_OFFSET -> scheduleScan(0)
             KEY_HIDDEN -> if (p.getBoolean(KEY_HIDDEN, false)) hideCat() else showCat()
+            KEY_CHARACTER -> if (engine != null) { hideCat(); showCat() }
         }
     }
 
@@ -231,6 +233,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         const val KEY_SHOW_LEDGES = "show_ledges"
         const val KEY_Y_OFFSET = "y_offset_dp"
         const val KEY_HIDDEN = "hidden"
+        const val KEY_CHARACTER = "character"
         private const val DEBOUNCE_MS = 300L     // wait for this much quiet after screen changes
         private const val MAX_STALE_MS = 1000L   // ...but rescan at least this often while things keep changing
         private const val IDLE_SCAN_MS = 2000L   // fallback rescan when no events arrive

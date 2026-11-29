@@ -10,7 +10,10 @@ import android.provider.Settings
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -34,13 +37,22 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             textSize = 15f
             setPadding(0, pad / 2, 0, pad / 2)
-            text = "Tap the cat to make it walk, run or jump. Long-press it to put it away.\n\n" +
+            text = "Tap your pet to make it walk, run or jump (birds fly). Long-press it to put it away.\n\n" +
                 "If the accessibility toggle is greyed out (Android 13+ sideloaded apps): App info → ⋮ → " +
                 "\"Allow restricted settings\".\n\n" +
-                "If the cat keeps disappearing, set Battery to \"Unrestricted\" in App info."
+                "If your pet keeps disappearing, set Battery to \"Unrestricted\" in App info."
+        })
+        root.addView(TextView(this).apply { text = "Character"; setTypeface(typeface, Typeface.BOLD); setPadding(0, pad / 2, 0, 0) })
+        val current = Species.byId(prefs.getString(CatService.KEY_CHARACTER, null))
+        root.addView(RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            for (sp in Species.ALL) addView(RadioButton(this@MainActivity).apply {
+                text = sp.label; id = View.generateViewId(); isChecked = sp == current
+                setOnClickListener { prefs.edit().putString(CatService.KEY_CHARACTER, sp.id).apply(); refresh() }
+            })
         })
         root.addView(Button(this).apply {
-            text = "Bring the cat back"
+            text = "Bring it back"
             setOnClickListener { prefs.edit().putBoolean(CatService.KEY_HIDDEN, false).apply(); refresh() }
         }, full)
         root.addView(Button(this).apply {
@@ -90,11 +102,13 @@ class MainActivity : Activity() {
         val me = ComponentName(this, CatService::class.java).flattenToString()
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.split(':')?.any { it.equals(me, ignoreCase = true) } == true
-        val hidden = getSharedPreferences(CatService.PREFS, MODE_PRIVATE).getBoolean(CatService.KEY_HIDDEN, false)
+        val prefs = getSharedPreferences(CatService.PREFS, MODE_PRIVATE)
+        val hidden = prefs.getBoolean(CatService.KEY_HIDDEN, false)
+        val pet = Species.byId(prefs.getString(CatService.KEY_CHARACTER, null)).label
         status.text = when {
             !enabled -> "Service: OFF (enable it in accessibility settings)"
-            hidden -> "Service: on. Cat is put away."
-            else -> "Service: on. Cat is out."
+            hidden -> "Service: on. $pet is put away."
+            else -> "Service: on. $pet is out."
         } + "   (v" + packageManager.getPackageInfo(packageName, 0).versionName + ")"
         log.text = CrashLog.read(this)
     }

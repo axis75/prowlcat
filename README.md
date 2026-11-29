@@ -1,6 +1,10 @@
-# ProwlCat (proof of concept)
+# ProwlCat
 
-A cat that wanders over other apps on Android, sitting on the top edges of on-screen UI elements.
+A pet (cat, dog, otter, owl or parrot) that wanders over other apps on Android, sitting on the top edges of
+on-screen UI elements.
+
+Specs: [V1](docs/SPEC-v1.md) (engine, behaviour, performance) · [V2](docs/SPEC-v2.md) (characters).
+Pose sheets: `docs/previews/`.
 
 ## How it works
 - `CatService` is an AccessibilityService. It adds a full-screen, non-touchable

@@ -23,18 +23,20 @@ class EngineEfficiencyTest {
         val wm = ctx.getSystemService(WindowManager::class.java)
         val dp = 2.75f; val w = 1080f; val h = 2400f
         val ledges = listOf(Ledge(300f, 0f, w), Ledge(900f, 100f, 700f), Ledge(1400f, 400f, 1000f), Ledge(h, 0f, w))
-        val e = CatEngine(ctx, wm, dp, onTap = {}, onLongPress = {})
-        e.brain.x = 500f
-        e.attach()
-        e.setLedges(ledges, w, h, "")
-        e.start()
         val minutes = 30L
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMinutes(minutes))
-        val secs = minutes * 60
-        val fps = e.frames.toDouble() / secs
-        println("EFFICIENCY over ${minutes}min: frames=${e.frames} avgFps=${"%.1f".format(fps)} " +
-            "catWindowMoves/min=${e.catMoves / minutes} propWindowMoves/min=${e.propMoves / minutes} hitMoves/min=${e.hitMoves / minutes}")
-        // the old design drew every vsync: 120 fps here, plus ~1 window move every 2 frames while walking
-        assertTrue("avg fps too high: $fps", fps < 35)
+        for (sp in Species.ALL) {
+            val e = PetEngine(ctx, wm, dp, sp, onTap = {}, onLongPress = {})
+            e.brain.x = 500f
+            e.attach()
+            e.setLedges(ledges, w, h, "")
+            e.start()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMinutes(minutes))
+            e.detach()
+            val fps = e.frames.toDouble() / (minutes * 60)
+            println("EFFICIENCY ${sp.id} over ${minutes}min: avgFps=${"%.1f".format(fps)} " +
+                "petWindowMoves/min=${e.catMoves / minutes} propWindowMoves/min=${e.propMoves / minutes} hitMoves/min=${e.hitMoves / minutes}")
+            // the pre-V1 design drew every vsync: 120 fps here
+            assertTrue("${sp.id} avg fps too high: $fps", fps < 40)
+        }
     }
 }

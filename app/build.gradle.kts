@@ -9,8 +9,8 @@ android {
         applicationId = "com.example.prowlcat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "2.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -26,5 +26,5 @@ dependencies {
 }
 tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
-    systemProperty("previewDir", "/tmp/claude-0/-home-user/024aa477-6ef4-5002-9294-e036e0578e23/scratchpad/cat-preview.png")
+    systemProperty("previewDir", "/tmp/claude-0/-home-user/024aa477-6ef4-5002-9294-e036e0578e23/scratchpad/previews")
 }

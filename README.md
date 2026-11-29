@@ -55,6 +55,11 @@ or sideload it:
 2. Install it: `adb install ProwlCat-<version>.apk` (or `app-debug.apk` if you built it yourself), or copy it to the phone and open it.
    - Play Protect may warn about, or block, an app from an unknown developer. If there's no "install anyway"
      option, pause scanning (*Play Store → profile → Play Protect → ⚙*), install, then turn it back on.
+   - **"App blocked to protect your device… can request access to sensitive data"** with only an OK button is
+     Play Protect's *enhanced fraud protection*. In the countries where Google has enabled it, it blocks apps
+     that use an accessibility service when they're installed from a browser, messaging app or file manager.
+     ProwlCat needs an accessibility service, so it always triggers this check. Pause Play Protect scanning as
+     above, or install over USB with `adb install`, which this check doesn't cover.
    - Samsung phones with **Auto Blocker** on (One UI 6+) block sideloading until you turn it off in
      *Settings → Security and privacy*.
 3. Open ProwlCat → **Open accessibility settings** → ProwlCat → turn it on.

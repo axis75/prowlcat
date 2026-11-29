@@ -137,16 +137,37 @@ The tests cover, for every species:
 
 ### Release signing
 
-Release builds are signed with a private keystore that is never committed (`keystore.properties`, `*.jks` and
-`*.keystore` are in `.gitignore`). Create a keystore once, keep it backed up, and reuse it for every release:
-Android only installs an update over an existing install if both are signed with the same key.
+Release APKs are built and signed by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml))
+with a private keystore that is never committed (`keystore.properties`, `*.jks` and `*.keystore` are in
+`.gitignore`). Create the keystore once, keep it backed up, and reuse it for every release: Android only installs
+an update over an existing install if both are signed with the same key.
 
 ```sh
-keytool -genkeypair -v -keystore prowlcat-release.jks -alias prowlcat \
-  -keyalg RSA -keysize 4096 -validity 10000
+keytool -genkeypair -v -keystore prowlcat-release.jks -alias prowlcat -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Then create `keystore.properties` in the repo root (`storeFile` is resolved relative to the repo root):
+Add these repository secrets (*Settings → Secrets and variables → Actions*):
+
+| Secret | Value |
+|---|---|
+| `PROWLCAT_KEYSTORE_BASE64` | the `.jks` file, base64-encoded |
+| `PROWLCAT_KEYSTORE_PASSWORD` | keystore password |
+| `PROWLCAT_KEY_ALIAS` | `prowlcat` |
+| `PROWLCAT_KEY_PASSWORD` | key password (the same as the keystore password for PKCS12 keystores, the JDK 9+ default) |
+
+To release, bump `versionName`/`versionCode`, then push a matching tag:
+
+```sh
+git tag v0.4.3 && git push origin v0.4.3
+```
+
+The workflow checks the tag matches `versionName`, builds `assembleRelease`, and attaches `ProwlCat-<version>.apk`
+to the GitHub release for that tag (creating it from `docs/releases/<version>.md` if it doesn't exist yet). It can
+also be run by hand from the Actions tab.
+
+To build a signed release locally instead (needs the Android SDK), create `keystore.properties` in the repo root,
+or set the `PROWLCAT_KEYSTORE_FILE`, `PROWLCAT_KEYSTORE_PASSWORD`, `PROWLCAT_KEY_ALIAS` and `PROWLCAT_KEY_PASSWORD`
+environment variables (values in the file win). `storeFile` is resolved relative to the repo root.
 
 ```properties
 storeFile=prowlcat-release.jks
@@ -154,9 +175,6 @@ storePassword=...
 keyAlias=prowlcat
 keyPassword=...
 ```
-
-Instead of the file, you can set `PROWLCAT_KEYSTORE_FILE`, `PROWLCAT_KEYSTORE_PASSWORD`, `PROWLCAT_KEY_ALIAS`
-and `PROWLCAT_KEY_PASSWORD` (values in the file win). Then:
 
 ```sh
 ./gradlew assembleRelease        # → app/build/outputs/apk/release/app-release.apk

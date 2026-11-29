@@ -150,3 +150,23 @@ that hasn't moved for 500 ms.
 **Measured** (Robolectric, 30 min per species, 120 Hz): average handoff 18–23 ms; the pet was never within
 half a margin of a pane edge (0.000% of frames); frame rates and window-move rates unchanged from §5.1.
 **Cost:** one extra, empty overlay window per sprite (it isn't redrawn except when it's cleared).
+
+## 10. Change in 2.3 (versionCode 10): spawn in the middle; stay fully on screen
+- **Spawn:** the pet appears at the centre of the screen and drops to the nearest ledge below the middle. This applies
+  when the service starts, on "Bring back", and when the character changes. (V1: top centre.)
+- **Fully visible when settled:** each species has a measured `topExtentDp` / `sideExtentDp`: how far its ground poses
+  draw above the feet and sideways, *including* floating effects. Ledges with `y < topExtent + 2 dp` are dropped from
+  the ledge map, so the pet can't stand, land or be carried there; jumps and flights may still arc above the top.
+  The screen-side clamp for the pet's centre (walk/run targets, flight targets, position) uses
+  `max(halfWidth, sideExtent)` instead of `halfWidth`.
+
+| dp | Cat | Dog | Otter | Owl | Parrot |
+|---|---|---|---|---|---|
+| Top extent (largest contributor) | 55 (biscuit hearts) | 45 (scratching paw) | 56 (juggled pebble) | 54 ("hoo") | 56 (dance notes) |
+| Side extent | 35 (running tail) | 39 (play bow) | 47 (slide speed lines) | 34 (crouch wings) | 22 (dance sway) |
+
+Exception: the parrot's speech bubble (about 53 dp sideways) isn't counted, so it can be cut off at a screen edge.
+
+`ExtentMeasureTest` renders every ground pose of every species over 3 s and fails if any drawing exceeds these
+values. `PetBrainTest.spawnsInTheMiddleAndNeverSettlesTooHigh` checks the spawn landing and that, over 15 min,
+no settled pet is too high or too close to the sides.

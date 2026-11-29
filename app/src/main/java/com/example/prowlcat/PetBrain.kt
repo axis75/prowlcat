@@ -48,6 +48,10 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
     private val maxJumpUp = species.jumpUpDp * dp
     private val maxJumpDown = species.jumpDownDp * dp
     private val snapTol = 48 * dp
+    /** Keep the centre this far from the screen's sides so the whole drawing stays visible. */
+    private val edge = max(halfWidth, species.sideExtentDp * dp)
+    /** Ledges higher than this can't be stood on: the pet wouldn't fit below the top of the screen. */
+    private val minLedgeY = (species.topExtentDp + 2f) * dp
     private val pawReach = (species.halfWidthDp + 2f) * dp   // distance from centre to the prop being pushed
 
     private var ledges: List<Ledge> = emptyList()
@@ -71,7 +75,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
 
     /** Called whenever the screen content is re-scanned. Keeps a grounded pet attached to its ledge. */
     fun updateLedges(newLedges: List<Ledge>, width: Float, height: Float) {
-        ledges = newLedges
+        ledges = newLedges.filter { it.y >= minLedgeY }   // (the floor always passes)
         screenW = width
         screenH = height
         if (pose in GROUNDED) {
@@ -80,7 +84,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
             else {
                 ledge = l; y = l.y
                 walkTarget = walkTarget.coerceIn(l.x1 + halfWidth, max(l.x1 + halfWidth, l.x2 - halfWidth))
-                    .coerceIn(halfWidth, max(halfWidth, screenW - halfWidth))
+                    .coerceIn(edge, max(edge, screenW - edge))
             }
         }
         prop?.let { p ->
@@ -136,7 +140,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
                 }
             }
         }
-        x = x.coerceIn(halfWidth, max(halfWidth, screenW - halfWidth))
+        x = x.coerceIn(edge, max(edge, screenW - edge))
         updateProp(dt)
     }
 
@@ -149,7 +153,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
     }
 
     private fun walkTo(target: Float, run: Boolean, then: (() -> Unit)? = null) {
-        walkTarget = target.coerceIn(halfWidth, max(halfWidth, screenW - halfWidth)); afterWalk = then
+        walkTarget = target.coerceIn(edge, max(edge, screenW - edge)); afterWalk = then
         setPose(if (run) Pose.RUN else Pose.WALK)
     }
 
@@ -169,8 +173,8 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
         var choice = weights.lastIndex
         for (i in weights.indices) { r -= weights[i]; if (r < 0) { choice = i; break } }
 
-        val lo = max(l.x1 + halfWidth, halfWidth)
-        val hi = min(l.x2 - halfWidth, screenW - halfWidth)
+        val lo = max(l.x1 + halfWidth, edge)
+        val hi = min(l.x2 - halfWidth, screenW - edge)
         val ok = when (choice) {
             0 -> tryJump()
             1 -> (hi - lo > halfWidth).also { if (it) walkTo(rnd(lo, hi), run = false) }
@@ -196,8 +200,8 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
         val l = ledge ?: return
         afterWalk = null
         prop?.let { if (it.state == PropState.RESTING) prop = null }   // abandon any knock-off in progress
-        val lo = max(l.x1 + halfWidth, halfWidth)
-        val hi = min(l.x2 - halfWidth, screenW - halfWidth)
+        val lo = max(l.x1 + halfWidth, edge)
+        val hi = min(l.x2 - halfWidth, screenW - edge)
         val roomy = hi - lo > halfWidth
         val fallback = { if (!tryJump()) setPose(Pose.SIT, 2f) }
         when (Random.nextInt(3)) {
@@ -291,16 +295,16 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
             ?: ledges.filter { it.y < y - 12 * dp && it.width >= halfWidth * 2 && gapTo(it) <= maxJumpDx }
                 .maxByOrNull { it.y }
             ?: return false
-        val lo = max(target.x1 + halfWidth, x - maxJumpDx)
-        val hi = min(target.x2 - halfWidth, x + maxJumpDx)
+        val lo = maxOf(target.x1 + halfWidth, x - maxJumpDx, edge)
+        val hi = minOf(target.x2 - halfWidth, x + maxJumpDx, screenW - edge)
         startArc(if (hi > lo) rnd(lo, hi) else (target.x1 + target.x2) / 2, target.y)
         return true
     }
 
     /** Flyers: hop through the air to the far part of the current ledge. */
     private fun flyAlong(l: Ledge): Boolean {
-        val lo = max(l.x1 + halfWidth, halfWidth)
-        val hi = min(l.x2 - halfWidth, screenW - halfWidth)
+        val lo = max(l.x1 + halfWidth, edge)
+        val hi = min(l.x2 - halfWidth, screenW - edge)
         if (hi - lo < 60 * dp) return false
         val t = farPoint(lo, hi)
         if (abs(t - x) < 40 * dp) return false

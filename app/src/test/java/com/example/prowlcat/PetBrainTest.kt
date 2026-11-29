@@ -86,4 +86,25 @@ class PetBrainTest {
             assertTrue("${sp.id} off screen at y=${b.y}", b.y <= 1080f)
         }
     }
+
+    @Test fun spawnsInTheMiddleAndNeverSettlesTooHigh() {
+        for (sp in Species.ALL) {
+            // a ledge right under the status bar that's too high to fit on, plus normal ones
+            val high = Ledge(30f * dp, 0f, w)
+            val ls = listOf(high, Ledge(1500f, 200f, 900f), Ledge(h, 0f, w))
+            val b = PetBrain(dp, sp); b.x = w / 2; b.y = h / 2          // spawn point used by the service
+            b.updateLedges(ls, w, h)
+            var n = 0
+            while (b.pose != Pose.SIT && n++ < 600) b.update(1 / 60f)
+            assertTrue("${sp.id} first landed at ${b.y}", b.y == 1500f)  // nearest ledge below the middle
+            val minY = sp.topExtentDp * dp; val side = sp.sideExtentDp * dp
+            repeat(60 * 900) {
+                b.update(1 / 60f)
+                if (b.pose in groundedForTest) {
+                    assertTrue("${sp.id} settled with its top off screen at y=${b.y}", b.y >= minY)
+                    assertTrue("${sp.id} settled off the side at x=${b.x}", b.x >= side - 1 && b.x <= w - side + 1)
+                }
+            }
+        }
+    }
 }

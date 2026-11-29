@@ -31,6 +31,13 @@ class Species(
     val specials: List<Special>,
     /** Prop kinds this species pushes off ledges (see PetPainter.drawProp). */
     val knockProps: List<Int> = emptyList(),
+    /**
+     * How far the drawing reaches above the feet / sideways from the centre in its ground poses (dp),
+     * including floating effects (z's, hearts, notes). Measured by ExtentMeasureTest, which fails if a
+     * drawing outgrows these. Used to keep a settled pet fully on screen.
+     */
+    val topExtentDp: Float,
+    val sideExtentDp: Float,
 ) {
     companion object {
         val CAT = Species(
@@ -43,6 +50,7 @@ class Species(
                 Special("bat at the air", .08f, 2.5f, 4.5f),
             ),
             knockProps = listOf(PROP_MUG, PROP_PLANT, PROP_YARN),
+            topExtentDp = 55f, sideExtentDp = 35f,   // measured: biscuit hearts; running tail
         )
         val DOG = Species(
             "dog", "Dog", halfWidthDp = 24f, walkSpeedDp = 65f, runSpeedDp = 240f, flies = false,
@@ -56,6 +64,7 @@ class Species(
                 Special("play bow", .07f, 2f, 3.5f),
             ),
             knockProps = listOf(PROP_BALL, PROP_BONE),
+            topExtentDp = 45f, sideExtentDp = 39f,   // measured: scratching paw; play bow
         )
         val OTTER = Species(
             "otter", "Otter", halfWidthDp = 26f, walkSpeedDp = 45f, runSpeedDp = 260f, flies = false,
@@ -67,6 +76,7 @@ class Species(
                 Special("groom face", .10f, 3f, 5f),
                 Special("crack a shell", .10f, 4f, 7f, sleepAfter = .3f),
             ),
+            topExtentDp = 56f, sideExtentDp = 47f,   // measured: juggled pebble; belly-slide speed lines
         )
         val OWL = Species(
             "owl", "Owl", halfWidthDp = 16f, walkSpeedDp = 30f, runSpeedDp = 0f, flies = true,
@@ -79,6 +89,7 @@ class Species(
                 Special("head tilt", .14f, 3f, 5f),
                 Special("wing stretch", .08f, 2.5f, 4f),
             ),
+            topExtentDp = 54f, sideExtentDp = 34f,   // measured: "hoo"; wings out when crouching
         )
         val PARROT = Species(
             "parrot", "Parrot", halfWidthDp = 15f, walkSpeedDp = 40f, runSpeedDp = 0f, flies = true,
@@ -93,6 +104,7 @@ class Species(
                 Special("preen", .07f, 3f, 5f),
             ),
             knockProps = listOf(PROP_CRACKER, PROP_MUG),
+            topExtentDp = 56f, sideExtentDp = 22f,   // measured: dance notes; dance sway (speech bubble excluded)
         )
 
         val ALL = listOf(CAT, DOG, OTTER, OWL, PARROT)

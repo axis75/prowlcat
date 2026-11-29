@@ -114,7 +114,9 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
                 startActivity(Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             })
-        e.brain.x = screenSize().x / 2f
+        // Spawn in the middle of the screen; it drops onto the nearest ledge below.
+        val size = screenSize()
+        e.brain.x = size.x / 2f; e.brain.y = size.y / 2f
         e.attach()
         e.setShowLedges(prefs.getBoolean(KEY_SHOW_LEDGES, false))
         e.start()

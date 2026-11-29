@@ -9,8 +9,8 @@ android {
         applicationId = "com.example.prowlcat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "2.5"
+        versionCode = 13
+        versionName = "0.4.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

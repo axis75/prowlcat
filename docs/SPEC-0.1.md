@@ -1,7 +1,7 @@
-# ProwlCat: V1 specification
+# ProwlCat: 0.1 specification (engine)
 
-Status: **frozen at V1** (app version 0.6, versionCode 6, git tag `v1.0`).
-This document describes what V1 does and the numbers it runs on. Where a number is a tuning choice rather than
+Status: **frozen at 0.1.0** (versionCode 6, git tag `v0.1.0`; built and tested as "0.6" before the renumbering, see [CHANGELOG](../CHANGELOG.md)).
+This document describes what 0.1 does and the numbers it runs on. Where a number is a tuning choice rather than
 a platform requirement, it says so. "Measured" means it came from the test suite, not from a real device.
 
 ---
@@ -164,7 +164,7 @@ Below 60 fps it uses `postFrameCallbackDelayed(1000/fps − 6 ms)` and then wait
 `dt` is capped at 0.1 s. It stops on screen off and restarts on screen on, with the heartbeat watchdog as backup.
 
 ### 7.3 Measured budget (Robolectric, 30 simulated minutes, 120 Hz vsync)
-| Metric | V1 | Pre-V1 design |
+| Metric | 0.1 | Pre-0.1 design |
 |---|---|---|
 | Average fps | 24.7–27.2 (varies with random behaviour) | 120 (every vsync) |
 | Pixels per frame | 660 × 605 ≈ 0.40 MP (at 2.75× density) | 1080 × 2400 ≈ 2.59 MP |

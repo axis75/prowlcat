@@ -23,9 +23,9 @@ import android.view.accessibility.AccessibilityWindowInfo
  * Accessibility service: keeps the ledge map up to date and hosts the [PetEngine].
  *
  * Scans of the accessibility tree run on a background thread (they make many cross-process calls),
- * are debounced while the screen is busy, and never run while the screen is off or the cat is put away.
+ * are debounced while the screen is busy, and never run while the screen is off or the pet is put away.
  */
-class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
+class PetService : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
     private lateinit var wm: WindowManager
     private lateinit var pm: PowerManager
     private lateinit var prefs: SharedPreferences
@@ -94,15 +94,15 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
         })
-        // Turning the service (back) on always brings the cat out.
+        // Turning the service (back) on always brings the pet out.
         prefs.edit().putBoolean(KEY_HIDDEN, false).apply()
-        showCat()
+        showPet()
         main.post(heartbeat)
     }
 
-    // ---------- cat on / off ----------
+    // ---------- pet on / off ----------
 
-    private fun showCat() {
+    private fun showPet() {
         if (engine != null) return
         val species = Species.byId(prefs.getString(KEY_CHARACTER, null))
         val e = PetEngine(this, wm, dp, species,
@@ -124,7 +124,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         scheduleScan(0)
     }
 
-    private fun hideCat() {
+    private fun hidePet() {
         engine?.detach()
         engine = null
     }
@@ -160,7 +160,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
             val result = runCatching {
                 val ws = windows
                 calibrateOrigin(ws, panes, size)
-                // A positive manual offset moves the cat down.
+                // A positive manual offset moves the pet down.
                 scanner.scan(ws, originX, originY - manual, size.x, size.y)
             }.getOrNull()   // windows can change under us mid-scan; just try again next time
             val ms = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000
@@ -182,7 +182,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
 
     /**
      * Find where overlay-space (0,0) is on screen, in the same coordinates as node bounds, by locating
-     * our own cat window in the window list. Only trusted when the window hasn't moved recently.
+     * our own pet window in the window list. Only trusted when the window hasn't moved recently.
      */
     private fun calibrateOrigin(ws: List<AccessibilityWindowInfo>, panes: List<PaneInfo>, size: Point) {
         val now = SystemClock.uptimeMillis()
@@ -213,8 +213,8 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         when (key) {
             KEY_SHOW_LEDGES -> { engine?.setShowLedges(p.getBoolean(KEY_SHOW_LEDGES, false)); scheduleScan(0) }
             KEY_Y_OFFSET -> scheduleScan(0)
-            KEY_HIDDEN -> if (p.getBoolean(KEY_HIDDEN, false)) hideCat() else showCat()
-            KEY_CHARACTER -> if (engine != null) { hideCat(); showCat() }
+            KEY_HIDDEN -> if (p.getBoolean(KEY_HIDDEN, false)) hidePet() else showPet()
+            KEY_CHARACTER -> if (engine != null) { hidePet(); showPet() }
         }
     }
 
@@ -228,7 +228,7 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
     /** Called from the app's "Stop service" button: turns this accessibility service off. */
     fun stopFromApp() {
         CrashLog.event(this, "stopped from the app")
-        hideCat()
+        hidePet()
         disableSelf()
     }
 
@@ -238,14 +238,14 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
         main.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }
         if (::prefs.isInitialized) prefs.unregisterOnSharedPreferenceChangeListener(this)
-        hideCat()
+        hidePet()
         if (::scanThread.isInitialized) scanThread.quitSafely()
         super.onDestroy()
     }
 
     companion object {
         /** The connected service, if any (the app and service share a process). */
-        @Volatile var running: CatService? = null; private set
+        @Volatile var running: PetService? = null; private set
         const val PREFS = "prowlcat"
         const val KEY_SHOW_LEDGES = "show_ledges"
         const val KEY_Y_OFFSET = "y_offset_dp"

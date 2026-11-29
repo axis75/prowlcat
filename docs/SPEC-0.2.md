@@ -1,6 +1,7 @@
-# ProwlCat: V2 specification (characters)
+# ProwlCat: 0.2+ specification (characters and later changes)
 
-Status: **V2** (app version 2.0, versionCode 7, git tag `v2.0`). Builds on [SPEC-v1.md](SPEC-v1.md): everything
+Status: covers **0.2.0** (characters; versionCode 7, tag `v0.2.0`) through **0.4.x**, with each later change in its own section.
+Versions were renumbered after 0.4.0 (old labels in the [CHANGELOG](../CHANGELOG.md)). Builds on [SPEC-0.1.md](SPEC-0.1.md): everything
 there still applies unless this document changes it. "Measured" means from the test suite, not a real device.
 
 ## 1. What's new
@@ -8,7 +9,7 @@ Five selectable characters (cat, dog, otter, owl, parrot), each with its own loo
 animations. Only one character is shown at a time; you choose it on the app screen and it switches live.
 
 ## 2. Architecture changes
-| V1 | V2 |
+| 0.1 | 0.2 |
 |---|---|
 | `CatBrain` (cat behaviour hard-coded) | `PetBrain(dp, Species)`: same state machine, driven by a `Species` profile |
 | `CatPainter` | `PetPainter` (abstract base: shared palette, eyes, outlines, floating text, speech bubble, props, debug ledges) + `CatPainter`, `DogPainter`, `OtterPainter`, `OwlPainter`, `ParrotPainter` |
@@ -31,7 +32,7 @@ New preference: `character` (species id, default `cat`). Changing it rebuilds th
 | Sleep (s) | 6–14 | 8–16 | 8–16 | 8–16 | 6–12 |
 
 **Flight** (owl, parrot) uses the jump arc with height 25 dp + 0.35 × rise and duration 0.5 s + distance / 450 dp/s.
-Walkers keep V1's 35 dp + 0.6 × rise and 0.35 s + distance / 900 dp/s. For flyers, "run" means flying to the far
+Walkers keep 0.1's 35 dp + 0.6 × rise and 0.35 s + distance / 900 dp/s. For flyers, "run" means flying to the far
 part of the current ledge (at least 40 dp away, ledge usable span ≥ 60 dp).
 
 ### 3.1 Behaviour weights
@@ -80,14 +81,14 @@ chosen action isn't possible right now, the pet sits for 1–3 s instead.
 | Knock | Nose-nudge (ball/bone) | n/a | n/a | Beak push (cracker/mug) |
 
 ## 4. Interaction
-Tap: walk / run / jump, as V1. For flyers, run and jump both fly, so taps split about ⅓ walk / ⅔ fly
+Tap: walk / run / jump, as 0.1. For flyers, run and jump both fly, so taps split about ⅓ walk / ⅔ fly
 (measured over 600 taps: owl 201 walk / 399 fly, parrot 211 / 389; walkers 188–213 per action).
-Long-press: put away, as V1. The toast names the character.
+Long-press: put away, as 0.1. The toast names the character.
 
 ## 5. Rendering changes
 - Pet window: **240 × 230 dp** (was 240 × 220), feet at 58% height, margins 44 dp sides / 64 dp top /
   **50 dp bottom** (was 12), so hanging tails and the upside-down parrot aren't clipped.
-- `SPECIAL` runs at 30 fps. Other frame-rate rules as V1.
+- `SPECIAL` runs at 30 fps. Other frame-rate rules as 0.1.
 
 ### 5.1 Measured budget (Robolectric, 30 simulated minutes each, 120 Hz vsync)
 | | Cat | Dog | Otter | Owl | Parrot |
@@ -109,20 +110,20 @@ behaviour is random.
 | `EngineEfficiencyTest` | Each species: average fps < 40 at 120 Hz |
 | `PetRenderPreview` | One PNG sheet per species with every pose and special (`docs/previews/`) |
 
-## 7. Known limitations (in addition to V1 §9)
+## 7. Known limitations (in addition to 0.1 §9)
 - One character at a time.
 - Flyers can reach ledges anywhere within 1400 dp vertically, so on a tall screen they range much more widely than walkers.
 - The parrot's phrases are fixed English strings.
 
-## 8. Change in 2.1 (versionCode 8, tag `v2.1`): long-press opens the app
-Replaces V1 §6's long-press behaviour.
+## 8. Change in 0.2.1 (versionCode 8, tag `v0.2.1`): long-press opens the app
+Replaces 0.1 §6's long-press behaviour.
 
 | Gesture / control | Behaviour |
 |---|---|
 | Long-press the pet | Haptic feedback, then opens the ProwlCat app screen (`FLAG_ACTIVITY_NEW_TASK \| SINGLE_TOP`). The pet stays out |
 | **Put *pet* away / Bring *pet* back** (app) | Toggles the `hidden` preference: removes or restores the pet's windows; no scans or animation while put away. Disabled while the service is off |
 | **Stop service** (app) | Calls `AccessibilityService.disableSelf()` on the running service: the service turns off, as if toggled off in Settings. Logged as "stopped from the app". To restart: Settings → Accessibility → ProwlCat |
-| Opening the app | No longer brings a put-away pet back automatically (V2.0 behaviour); the toggle button does that |
+| Opening the app | No longer brings a put-away pet back automatically (0.2.0 behaviour); the toggle button does that |
 | Service (re)connects | Still clears `hidden`, so turning the service on always shows the pet |
 
 The app reaches the running service through a static reference (`CatService.running`); they share a process.
@@ -130,11 +131,11 @@ Starting an activity from the service relies on Android's exemption from backgro
 for services bound by the system, which includes accessibility services. That's my reading of the platform
 rules; it hasn't been verified on the test device yet.
 
-## 9. Change in 2.2 (versionCode 9): no ghost frames when windows move
+## 9. Change in 0.2.2 (versionCode 9, tag `v0.2.2`): no ghost frames when windows move
 **Problem:** brief flashes of the pet behind where it was while it moved. **Cause** (deduced from the design;
 not reproduced on a device): a window's new position is applied by the window manager separately from the
 app's next frame, so for a frame the content drawn for the new position could show at the old one. This
-happened every time the pet window recentred (V1 §9 listed it as a "one-frame jump").
+happened every time the pet window recentred (0.1 §9 listed it as a "one-frame jump").
 
 **Fix:** each sprite window (pet and prop) is now two overlay panes, and a pane with the sprite in it is never moved:
 
@@ -144,16 +145,16 @@ happened every time the pet window recentred (V1 §9 listed it as a "one-frame j
    120 ms at most.
 3. The old pane keeps its last frame for one more frame, then is cleared.
 
-The panes differ in height by 1 px so origin calibration (V1 §4.3) can tell them apart. It only uses a pane
+The panes differ in height by 1 px so origin calibration (0.1 §4.3) can tell them apart. It only uses a pane
 that hasn't moved for 500 ms.
 
 **Measured** (Robolectric, 30 min per species, 120 Hz): average handoff 18–23 ms; the pet was never within
 half a margin of a pane edge (0.000% of frames); frame rates and window-move rates unchanged from §5.1.
 **Cost:** one extra, empty overlay window per sprite (it isn't redrawn except when it's cleared).
 
-## 10. Change in 2.3 (versionCode 10): spawn in the middle; stay fully on screen
+## 10. Change in 0.2.3 (versionCode 10, tag `v0.2.3`): spawn in the middle; stay fully on screen
 - **Spawn:** the pet appears at the centre of the screen and drops to the nearest ledge below the middle. This applies
-  when the service starts, on "Bring back", and when the character changes. (V1: top centre.)
+  when the service starts, on "Bring back", and when the character changes. (0.1: top centre.)
 - **Fully visible when settled:** each species has a measured `topExtentDp` / `sideExtentDp`: how far its ground poses
   draw above the feet and sideways, *including* floating effects. Ledges with `y < topExtent + 2 dp` are dropped from
   the ledge map, so the pet can't stand, land or be carried there; jumps and flights may still arc above the top.
@@ -171,7 +172,7 @@ Exception: the parrot's speech bubble (about 53 dp sideways) isn't counted, so i
 values. `PetBrainTest.spawnsInTheMiddleAndNeverSettlesTooHigh` checks the spawn landing and that, over 15 min,
 no settled pet is too high or too close to the sides.
 
-## 11. Change in 2.4 (versionCode 11): efficiency audit
+## 11. Change in 0.3.0 (versionCode 11, tag `v0.3.0`): efficiency audit
 Measured with `AllocationTest` (JVM bytes allocated; Robolectric) and `EngineEfficiencyTest`.
 
 | # | Where | Issue | Change |
@@ -193,7 +194,7 @@ Robolectric's small text-layout cache. Measured pose by pose (as the app draws),
 Frame rates and window-move rates are unchanged. Brain and painters now take an optional seeded `Random`
 (for reproducible tests and the README animations).
 
-## 12. Change in 2.5 (versionCode 12): cat pounces, dog chases a ball
+## 12. Change in 0.4.0 (versionCode 12, tag `v0.4.0`): cat pounces, dog chases a ball
 New generic poses: `STALK`, `PIN` (cat), `CHASE`, `CARRY` (dog), all grounded. New prop kind `PROP_MOUSE` (toy mouse),
 new prop states `ROLLING` and `HELD`, and new `Species` fields `pounces` / `wPounce`, `chasesBall` / `wChase`
 (cat `wPounce` = .08, dog `wChase` = .09; 0 for the others).
@@ -229,3 +230,15 @@ whenever a jump lands nowhere or the pet starts falling.
 CHASE and CARRY for the dog (seeded). Measured: dog average fps ≈ 29–30 (was ≈ 24; chasing runs at 60 fps); the
 other species are unchanged. README animations: the clip picker now tries 6 seeds × 5 min per pet and rewards a
 landed pounce or a caught ball.
+
+## 13. Change in 0.4.1 (versionCode 13, tag `v0.4.1`): "pet", not "cat"; version renumbering
+- User-visible text: the accessibility service description ("Shows a pet that…") and the fine-tune slider label
+  ("+ moves the pet down") no longer say "cat".
+- Code: `CatService` → `PetService`, `res/xml/cat_service.xml` → `pet_service.xml`, `catWin`/`catMoves` →
+  `petWin`/`petMoves`, `showCat`/`hideCat` → `showPet`/`hidePet`, plus comments in shared code. Cat-specific code
+  (`CatPainter`, the pounce) still says "cat".
+- **Upgrade note:** Android records an enabled accessibility service by its class name, so after updating from
+  an earlier build the service shows as off and must be switched on once. "Allow restricted settings" is per app
+  and doesn't need repeating.
+- Versions renumbered to 0.x milestones (see [CHANGELOG](../CHANGELOG.md)). `versionCode` keeps increasing (13)
+  so updates still install over earlier builds.

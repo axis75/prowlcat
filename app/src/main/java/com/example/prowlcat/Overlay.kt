@@ -12,7 +12,7 @@ import android.view.WindowManager
 
 /**
  * Accessibility-overlay window params. All our windows use the same flags and TOP|START gravity, so
- * lp.x / lp.y share one coordinate space ("overlay space"); the cat's position is kept in that space.
+ * lp.x / lp.y share one coordinate space ("overlay space"); the pet's position is kept in that space.
  */
 fun overlayParams(w: Int, h: Int, touchable: Boolean) = WindowManager.LayoutParams(
     w, h,

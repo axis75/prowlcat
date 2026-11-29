@@ -5,7 +5,7 @@ import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
-/** A horizontal surface the cat can stand on: y is the surface, x1..x2 its extent (overlay coords). */
+/** A horizontal surface the pet can stand on: y is the surface, x1..x2 its extent (overlay coords). */
 data class Ledge(val y: Float, val x1: Float, val x2: Float) {
     val width get() = x2 - x1
     fun covers(x: Float, margin: Float = 0f) = x >= x1 - margin && x <= x2 + margin

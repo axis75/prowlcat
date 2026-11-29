@@ -14,7 +14,7 @@ import kotlin.math.abs
  * Runs the animation loop and owns the overlay windows:
  *  - pet window: small, moves only when the pet nears its edge;
  *  - prop window: small, exists only while something is being knocked off;
- *  - hit window: invisible touch target over the cat, moved at most 10x/s;
+ *  - hit window: invisible touch target over the pet, moved at most 10x/s;
  *  - debug window: full screen, exists only while "show ledges" is on, redrawn only after scans.
  *
  * Frame rate adapts to what the pet is doing (see [targetFps]).
@@ -30,7 +30,7 @@ class PetEngine(
     val brain = PetBrain(dp, species)
     private val painter = PetPainter.forSpecies(dp, brain)
 
-    private val catWin = SpriteWindow(ctx, wm, (240 * dp).toInt(), (230 * dp).toInt(), anchorY = 0.58f,
+    private val petWin = SpriteWindow(ctx, wm, (240 * dp).toInt(), (230 * dp).toInt(), anchorY = 0.58f,
         // room below the feet too: tails hang over ledges and the parrot hangs upside down
         marginX = (44 * dp).toInt(), marginTop = (64 * dp).toInt(), marginBottom = (50 * dp).toInt()) { c -> painter.drawPet(c) }
     private val propWin = SpriteWindow(ctx, wm, (120 * dp).toInt(), (140 * dp).toInt(), anchorY = 0.6f,
@@ -54,22 +54,22 @@ class PetEngine(
     private var fpsWindowStart = 0L
     private var fpsWindowFrames = 0
     var hitMoves = 0L; private set
-    val catMoves get() = catWin.moves
+    val petMoves get() = petWin.moves
     val propMoves get() = propWin.moves
     /** Share of pet-window frames where the pet was close enough to the pane edge to risk clipping. */
-    val avgHandoffMs get() = if (catWin.handoffs == 0) 0L else catWin.handoffMsTotal / catWin.handoffs
-    val tightShare get() = if (catWin.frames == 0) 0.0 else catWin.tightFrames.toDouble() / catWin.frames
+    val avgHandoffMs get() = if (petWin.handoffs == 0) 0L else petWin.handoffMsTotal / petWin.handoffs
+    val tightShare get() = if (petWin.frames == 0) 0.0 else petWin.tightFrames.toDouble() / petWin.frames
     private var lastNs = 0L
     private val choreographer = Choreographer.getInstance()
 
     /** Cat window geometry for the scanner's calibration (read from the scan thread). */
-    fun petWindowPanes(): List<PaneInfo> = catWin.panes()
+    fun petWindowPanes(): List<PaneInfo> = petWin.panes()
 
     // ---------- lifecycle ----------
 
     @SuppressLint("ClickableViewAccessibility")
     fun attach() {
-        catWin.attach(brain.x, brain.y)
+        petWin.attach(brain.x, brain.y)
         val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapUp(e: MotionEvent): Boolean { onTap(); return true }
@@ -86,7 +86,7 @@ class PetEngine(
 
     fun detach() {
         stop()
-        catWin.detach(); propWin.detach()
+        petWin.detach(); propWin.detach()
         hitView?.let { runCatching { wm.removeView(it) } }; hitView = null
         setShowLedges(false)
     }
@@ -139,7 +139,7 @@ class PetEngine(
             recentFps = fpsWindowFrames; fpsWindowFrames = 0; fpsWindowStart = frameTimeNanos
         }
 
-        catWin.follow(brain.x, brain.y)
+        petWin.follow(brain.x, brain.y)
         val p = brain.prop
         if (p != null && p.state != PropState.HELD) { if (!propWin.attached) propWin.attach(p.x, p.y); propWin.follow(p.x, p.y) }
         else if (propWin.attached) propWin.detach()
@@ -151,7 +151,7 @@ class PetEngine(
         else choreographer.postFrameCallbackDelayed(this, (1000L / fps - 6).coerceAtLeast(0))
     }
 
-    /** Keep the touch target over the cat, but only touch the window manager when needed (≤10 Hz). */
+    /** Keep the touch target over the pet, but only touch the window manager when needed (≤10 Hz). */
     private fun positionHit(force: Boolean) {
         val now = SystemClock.uptimeMillis()
         if (!force && now - hitMovedAt < 100) return

@@ -34,7 +34,7 @@ class EngineEfficiencyTest {
             e.detach()
             val fps = e.frames.toDouble() / (minutes * 60)
             println("EFFICIENCY ${sp.id} over ${minutes}min: avgFps=${"%.1f".format(fps)} " +
-                "petWindowMoves/min=${e.catMoves / minutes} propWindowMoves/min=${e.propMoves / minutes} hitMoves/min=${e.hitMoves / minutes} tightFrames=${"%.3f".format(e.tightShare * 100)}% avgHandoff=${e.avgHandoffMs}ms")
+                "petWindowMoves/min=${e.petMoves / minutes} propWindowMoves/min=${e.propMoves / minutes} hitMoves/min=${e.hitMoves / minutes} tightFrames=${"%.3f".format(e.tightShare * 100)}% avgHandoff=${e.avgHandoffMs}ms")
             // the pre-V1 design drew every vsync: 120 fps here
             assertTrue("${sp.id} avg fps too high: $fps", fps < 40)
             assertTrue("${sp.id} pet too close to pane edge in ${e.tightShare * 100}% of frames", e.tightShare < 0.01)

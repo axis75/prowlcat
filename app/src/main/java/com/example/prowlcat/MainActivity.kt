@@ -27,7 +27,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pad = (20 * resources.displayMetrics.density).toInt()
-        val prefs = getSharedPreferences(CatService.PREFS, MODE_PRIVATE)
+        val prefs = getSharedPreferences(PetService.PREFS, MODE_PRIVATE)
         val full = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         val root = LinearLayout(this).apply {
@@ -45,25 +45,25 @@ class MainActivity : Activity() {
                 "If your pet keeps disappearing, set Battery to \"Unrestricted\" in App info."
         })
         root.addView(TextView(this).apply { text = "Character"; setTypeface(typeface, Typeface.BOLD); setPadding(0, pad / 2, 0, 0) })
-        val current = Species.byId(prefs.getString(CatService.KEY_CHARACTER, null))
+        val current = Species.byId(prefs.getString(PetService.KEY_CHARACTER, null))
         root.addView(RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
             for (sp in Species.ALL) addView(RadioButton(this@MainActivity).apply {
                 text = sp.label; id = View.generateViewId(); isChecked = sp == current
-                setOnClickListener { prefs.edit().putString(CatService.KEY_CHARACTER, sp.id).apply(); refresh() }
+                setOnClickListener { prefs.edit().putString(PetService.KEY_CHARACTER, sp.id).apply(); refresh() }
             })
         })
         petButton = Button(this).apply {
             setOnClickListener {
-                val hidden = prefs.getBoolean(CatService.KEY_HIDDEN, false)
-                prefs.edit().putBoolean(CatService.KEY_HIDDEN, !hidden).apply(); refresh()
+                val hidden = prefs.getBoolean(PetService.KEY_HIDDEN, false)
+                prefs.edit().putBoolean(PetService.KEY_HIDDEN, !hidden).apply(); refresh()
             }
         }
         root.addView(petButton, full)
         stopButton = Button(this).apply {
             text = "Stop service"
             setOnClickListener {
-                CatService.running?.stopFromApp()
+                PetService.running?.stopFromApp()
                 postDelayed({ refresh() }, 500)
             }
         }
@@ -78,19 +78,19 @@ class MainActivity : Activity() {
         }, full)
         root.addView(CheckBox(this).apply {
             text = "Show detected ledges (debug)"
-            isChecked = prefs.getBoolean(CatService.KEY_SHOW_LEDGES, false)
-            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(CatService.KEY_SHOW_LEDGES, on).apply() }
+            isChecked = prefs.getBoolean(PetService.KEY_SHOW_LEDGES, false)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(PetService.KEY_SHOW_LEDGES, on).apply() }
         })
         val offLabel = TextView(this).apply { setPadding(0, pad, 0, 0) }
-        fun label(v: Int) { offLabel.text = "Vertical fine-tune: ${if (v > 0) "+" else ""}$v dp (+ moves the cat down)" }
-        val cur = prefs.getInt(CatService.KEY_Y_OFFSET, 0)
+        fun label(v: Int) { offLabel.text = "Vertical fine-tune: ${if (v > 0) "+" else ""}$v dp (+ moves the pet down)" }
+        val cur = prefs.getInt(PetService.KEY_Y_OFFSET, 0)
         label(cur)
         root.addView(offLabel)
         root.addView(SeekBar(this).apply {
             max = 80; progress = cur + 40
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
-                    label(p - 40); prefs.edit().putInt(CatService.KEY_Y_OFFSET, p - 40).apply()
+                    label(p - 40); prefs.edit().putInt(PetService.KEY_Y_OFFSET, p - 40).apply()
                 }
                 override fun onStartTrackingTouch(s: SeekBar) {}
                 override fun onStopTrackingTouch(s: SeekBar) {}
@@ -107,12 +107,12 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); refresh() }
 
     private fun refresh() {
-        val me = ComponentName(this, CatService::class.java).flattenToString()
+        val me = ComponentName(this, PetService::class.java).flattenToString()
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.split(':')?.any { it.equals(me, ignoreCase = true) } == true
-        val prefs = getSharedPreferences(CatService.PREFS, MODE_PRIVATE)
-        val hidden = prefs.getBoolean(CatService.KEY_HIDDEN, false)
-        val pet = Species.byId(prefs.getString(CatService.KEY_CHARACTER, null)).label
+        val prefs = getSharedPreferences(PetService.PREFS, MODE_PRIVATE)
+        val hidden = prefs.getBoolean(PetService.KEY_HIDDEN, false)
+        val pet = Species.byId(prefs.getString(PetService.KEY_CHARACTER, null)).label
         status.text = when {
             !enabled -> "Service: OFF (enable it in accessibility settings)"
             hidden -> "Service: on. $pet is put away."
@@ -120,8 +120,8 @@ class MainActivity : Activity() {
         } + "   (v" + packageManager.getPackageInfo(packageName, 0).versionName + ")"
         petButton.text = if (hidden) "Bring $pet back" else "Put $pet away"
         petButton.isEnabled = enabled
-        stopButton.isEnabled = CatService.running != null
-        stopButton.text = if (CatService.running != null) "Stop service" else "Service stopped (turn on in accessibility settings)"
+        stopButton.isEnabled = PetService.running != null
+        stopButton.text = if (PetService.running != null) "Stop service" else "Service stopped (turn on in accessibility settings)"
         log.text = CrashLog.read(this)
     }
 }

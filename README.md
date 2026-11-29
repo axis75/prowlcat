@@ -99,8 +99,8 @@ CatService (AccessibilityService)
 - **Behaviour** is a weighted random state machine. Each species is a data profile (speeds, jump reach, behaviour
   weights, special animations), so adding a character is mostly drawing work.
 
-Full details, with every tuning number: [V1 spec](docs/SPEC-v1.md) (engine, ledges, behaviour, performance) and
-[V2 spec](docs/SPEC-v2.md) (characters and later changes).
+Full details, with every tuning number: [0.1 spec](docs/SPEC-0.1.md) (engine, ledges, behaviour, performance) and
+[0.2+ spec](docs/SPEC-0.2.md) (characters and later changes). Version history: [CHANGELOG](CHANGELOG.md).
 
 ### Performance
 Measured in simulation (Robolectric, 30 minutes per character, 120 Hz display), not on a device:

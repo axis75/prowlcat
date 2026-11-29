@@ -1,0 +1,25 @@
+ProwlCat puts a little pet on your screen. It wanders over whatever app you're using, sits on the top edges of buttons, cards and toolbars, jumps between them, naps, and now and then knocks something off a ledge.
+
+<b>Five pets, each with its own personality</b>
+<ul>
+<li><b>Cat:</b> stalks and pounces on a toy mouse, makes biscuits, bats at the air, pushes mugs and plants off ledges</li>
+<li><b>Dog:</b> chases a rolling ball (and jumps down after it), digs, play-bows, wags and pants</li>
+<li><b>Otter:</b> belly-slides, juggles a pebble, cracks a shell on its tummy, sleeps on its back</li>
+<li><b>Owl:</b> hops and flies between ledges, hoots, does big quizzical head tilts</li>
+<li><b>Parrot:</b> flies, dances, talks, hangs upside down</li>
+</ul>
+
+<b>Using it</b>
+<ul>
+<li>Tap your pet to make it walk, run or jump (birds fly).</li>
+<li>Long-press it to open ProwlCat, where you can choose a pet, put it away or stop it.</li>
+<li>If a ledge disappears (you scroll or switch app), the pet falls or flutters to the next one.</li>
+</ul>
+
+<b>Why it needs an accessibility service</b>
+To find ledges, ProwlCat needs to know where things are on screen, and to draw over other apps without extra permissions. On Android, an accessibility service is the only way to do both. ProwlCat reads only the position and size of on-screen elements. It never reads text or content and stores nothing about what's on screen. It requests no other permissions, not even internet access, so it can't send anything anywhere. You turn the service on yourself in Settings → Accessibility, and can turn it off at any time.
+
+<b>Light on battery by design</b>
+The pet is drawn in small windows. The frame rate drops to 12 fps when it's resting, and the screen is only re-read after it changes, never while the screen is off. These figures are measured in simulation; battery use hasn't been measured on devices yet.
+
+Free and open source (MIT licence). Source, specs and issue tracker: https://github.com/axis75/prowlcat

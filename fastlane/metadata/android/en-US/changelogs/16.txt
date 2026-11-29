@@ -1,0 +1,1 @@
+0.6.0: ProwlCat now has its own package name (io.github.axis75.prowlcat), ready for app stores. It installs as a new app: uninstall the old ProwlCat first, then turn the accessibility service on again. No other changes.

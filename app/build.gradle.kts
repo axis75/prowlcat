@@ -34,14 +34,14 @@ val releaseSigningProblem: String? = when {
     else -> null
 }
 android {
-    namespace = "com.example.prowlcat"
+    namespace = "io.github.axis75.prowlcat"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.prowlcat"
+        applicationId = "io.github.axis75.prowlcat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.5.0"
+        versionCode = 16
+        versionName = "0.6.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -77,6 +77,9 @@ tasks.withType<Test>().configureEach {
     systemProperty("gifFramesDir", layout.buildDirectory.dir("readme-frames").get().asFile.absolutePath)
     // README animation frames are only rendered on request: ./gradlew testDebugUnitTest -PrenderGifs
     systemProperty("renderGifs", (project.findProperty("renderGifs") != null).toString())
+    // Store-listing images are only rendered on request: ./gradlew testDebugUnitTest -PrenderStore
+    systemProperty("storeImagesDir", rootProject.file("fastlane/metadata/android/en-US/images").absolutePath)
+    systemProperty("renderStore", (project.findProperty("renderStore") != null).toString())
 }
 
 // Fail release packaging with a clear message instead of silently producing an unsigned APK/AAB.

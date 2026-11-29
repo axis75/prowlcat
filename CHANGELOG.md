@@ -6,7 +6,8 @@ installs over the previous one).
 
 | Version | Old label | versionCode | Commit | What changed |
 |---|---|---|---|---|
-| **0.5.0** | n/a | 15 | (this release) | First release-signed APK, built by GitHub Actions on a `v*` tag. Can't install over the debug-signed 0.4.2: uninstall once, then re-enable the service |
+| **0.6.0** | n/a | 16 | (this release) | Package name `io.github.axis75.prowlcat` (was `com.example.prowlcat`): installs as a new app, so uninstall the old one first and re-enable the service. App-store listing files (fastlane layout). No behaviour changes |
+| 0.5.0 | n/a | 15 | `6dc852a` | First release-signed APK, built by GitHub Actions on a `v*` tag. Can't install over the debug-signed 0.4.2: uninstall once, then re-enable the service |
 | 0.4.2 | n/a | 14 | `80fa288` | Settings screen no longer hidden under the title bar on Android 15 (edge-to-edge): own title, padded by the system bar sizes |
 | 0.4.1 | n/a | 13 | `3bb5c7e` | "pet", not "cat", in settings and code; service renamed to `PetService` (re-enable it once after updating); versions renumbered |
 | 0.4.0 | 2.5 | 12 | `99cfc24` | Cat stalks and pounces on a toy mouse; dog chases a ball and follows it down ledges |

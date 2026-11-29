@@ -70,6 +70,15 @@ or sideload it:
 
 Requires Android 8.0 (API 26) or newer.
 
+**Upgrading from 0.5.0 or earlier:** 0.6.0 changed the app's package name to `io.github.axis75.prowlcat`, so it
+installs as a separate app. Uninstall the old ProwlCat first, then turn the new one on in Accessibility settings.
+
+### With automatic updates: Obtainium
+[Obtainium](https://github.com/ImranR98/Obtainium) installs and updates apps straight from their GitHub releases.
+Install Obtainium, tap *Add app*, enter `https://github.com/axis75/prowlcat`, and install. It then offers each new
+release as an update. Whether installs through Obtainium avoid the fraud-protection block above isn't confirmed by
+Google, so if you still see it, use one of the workarounds above.
+
 ## Privacy and permissions
 
 - **No internet access.** The app declares no permissions at all, so it can't send anything anywhere.
@@ -189,7 +198,18 @@ Without signing configured, debug builds work as normal and release packaging st
 what's missing.
 
 Releases up to and including 0.4.2 were debug-signed. A release-signed build can't install over one of those,
-so uninstall the old app once first (then re-enable the accessibility service).
+so uninstall the old app once first (then re-enable the accessibility service). The same applies to 0.6.0, which
+changed the package name from `com.example.prowlcat` to `io.github.axis75.prowlcat`.
+
+### Store listing (F-Droid / IzzyOnDroid)
+App-store listing text and images are in [`fastlane/metadata/android/en-US/`](fastlane/metadata/android/en-US)
+(the layout F-Droid and IzzyOnDroid read): title, short and full description, a changelog per `versionCode`, icon,
+feature graphic and five phone screenshots. The images are rendered from the app's own drawing and behaviour code
+on a mock screen:
+```sh
+./gradlew testDebugUnitTest --tests '*StoreListingRender*' -PrenderStore
+```
+Add `changelogs/<versionCode>.txt` (500 characters max) for each release.
 
 ### Regenerating the animations
 ```sh
@@ -203,9 +223,10 @@ The scenes use seeded randomness. For each pet, the renderer simulates 2 minutes
 
 | Path | What |
 |---|---|
-| `app/src/main/java/com/example/prowlcat/` | `PetService`, `LedgeScanner`, `PetEngine`, `Overlay` (windows), `PetBrain`, `Species`, `PetPainter` + one painter per species, `MainActivity`, `CrashLog` |
-| `app/src/test/java/com/example/prowlcat/` | Tests, pose-sheet and README renderers |
-| `docs/` | Specs, pose sheets, README animations |
+| `app/src/main/java/io/github/axis75/prowlcat/` | `PetService`, `LedgeScanner`, `PetEngine`, `Overlay` (windows), `PetBrain`, `Species`, `PetPainter` + one painter per species, `MainActivity`, `CrashLog` |
+| `app/src/test/java/io/github/axis75/prowlcat/` | Tests, pose-sheet and README renderers |
+| `docs/` | Specs, pose sheets, README animations, release notes |
+| `fastlane/metadata/android/en-US/` | App-store listing text and images |
 | `tools/make_gifs.py` | Builds the README GIFs from rendered frames |
 
 ## Known limitations

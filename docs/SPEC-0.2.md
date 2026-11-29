@@ -1,6 +1,6 @@
 # ProwlCat: 0.2+ specification (characters and later changes)
 
-Status: covers **0.2.0** (characters; versionCode 7, tag `v0.2.0`) through **0.5.x**, with each later change in its own section.
+Status: covers **0.2.0** (characters; versionCode 7, tag `v0.2.0`) through **0.6.x**, with each later change in its own section.
 Versions were renumbered after 0.4.0 (old labels in the [CHANGELOG](../CHANGELOG.md)). Builds on [SPEC-0.1.md](SPEC-0.1.md): everything
 there still applies unless this document changes it. "Measured" means from the test suite, not a real device.
 
@@ -266,3 +266,16 @@ padding against simulated bars (96 px status, 48 px navigation) and that there's
   install over 0.4.2 or earlier (debug-signed). Uninstall once, install 0.5.0, then switch the accessibility service
   on again. Later releases install over 0.5.0 normally.
 - No app code or behaviour changes.
+
+## 16. Change in 0.6.0 (versionCode 16, tag `v0.6.0`): package name and store listing
+- **Package:** `applicationId`, `namespace` and the Kotlin package are now `io.github.axis75.prowlcat` (was the
+  placeholder `com.example.prowlcat`). F-Droid's inclusion policy requires a distinct application ID. Android
+  treats a different application ID as a different app, so existing users uninstall the old one and re-enable the
+  service. Settings aren't carried over.
+- **Store listing:** `fastlane/metadata/android/en-US/`: `title.txt`, `short_description.txt` (≤ 80 characters),
+  `full_description.txt` (F-Droid's HTML subset; includes why the accessibility service is needed),
+  `changelogs/16.txt`, and `images/` (`icon.png` 512 × 512, `featureGraphic.png` 1024 × 500,
+  `phoneScreenshots/1–5.png` 1080 × 1800). The images are rendered by `StoreListingRender` (`-PrenderStore`) from
+  the app's drawing and behaviour code on `MockPhoneScene`, the mock screen now shared with the README
+  animations. They're renders, not device screenshots.
+- No behaviour changes.

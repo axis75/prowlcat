@@ -1,6 +1,6 @@
 # ProwlCat: 0.2+ specification (characters and later changes)
 
-Status: covers **0.2.0** (characters; versionCode 7, tag `v0.2.0`) through **0.4.x**, with each later change in its own section.
+Status: covers **0.2.0** (characters; versionCode 7, tag `v0.2.0`) through **0.5.x**, with each later change in its own section.
 Versions were renumbered after 0.4.0 (old labels in the [CHANGELOG](../CHANGELOG.md)). Builds on [SPEC-0.1.md](SPEC-0.1.md): everything
 there still applies unless this document changes it. "Measured" means from the test suite, not a real device.
 
@@ -254,3 +254,15 @@ of them itself ([behaviour change](https://developer.android.com/about/versions/
 and pads itself by the reported system-bar and display-cutout insets. The scroll view starts below the status bar;
 the content's end clears the navigation bar. Button labels keep normal case. `MainActivityInsetsTest` checks the
 padding against simulated bars (96 px status, 48 px navigation) and that there's no system title bar.
+
+## 15. Change in 0.5.0 (versionCode 15, tag `v0.5.0`): release signing
+- Release APKs are signed with a private release key instead of the debug key. `app/build.gradle.kts` reads the
+  keystore from a gitignored `keystore.properties` or from `PROWLCAT_*` environment variables; without them,
+  release packaging stops with a message and debug builds are unaffected.
+- `.github/workflows/release.yml` builds `assembleRelease` on a `v*` tag push, checks the tag matches
+  `versionName`, prints the signing certificate, and attaches `ProwlCat-<version>.apk` to the tag's release. The
+  keystore comes from repository secrets. See README, "Release signing".
+- **Upgrade note:** Android only installs an update signed with the same key as the installed app, so 0.5.0 can't
+  install over 0.4.2 or earlier (debug-signed). Uninstall once, install 0.5.0, then switch the accessibility service
+  on again. Later releases install over 0.5.0 normally.
+- No app code or behaviour changes.

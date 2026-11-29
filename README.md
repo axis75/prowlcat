@@ -52,7 +52,7 @@ ProwlCat isn't on Google Play (see [Privacy and permissions](#privacy-and-permis
 or sideload it:
 
 1. Build the APK (see [Building](#building)), or download one from this repo's Releases if one is published there.
-2. Install it: `adb install app-debug.apk`, or copy it to the phone and open it.
+2. Install it: `adb install ProwlCat-<version>.apk` (or `app-debug.apk` if you built it yourself), or copy it to the phone and open it.
    - Play Protect may warn about, or block, an app from an unknown developer. If there's no "install anyway"
      option, pause scanning (*Play Store → profile → Play Protect → ⚙*), install, then turn it back on.
    - Samsung phones with **Auto Blocker** on (One UI 6+) block sideloading until you turn it off in

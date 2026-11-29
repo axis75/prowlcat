@@ -3,14 +3,18 @@ package com.example.prowlcat
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -32,8 +36,13 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad * 3, pad, pad)
+            setPadding(pad, pad, pad, pad)
         }
+        // Our own title instead of the system title bar (see layoutEdgeToEdge)
+        root.addView(TextView(this).apply {
+            text = getString(R.string.app_name); textSize = 26f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(0x20, 0x21, 0x24)); setPadding(0, 0, 0, pad / 2)
+        })
         status = TextView(this).apply { textSize = 17f; setTypeface(typeface, Typeface.BOLD) }
         root.addView(status)
         root.addView(TextView(this).apply {
@@ -54,6 +63,7 @@ class MainActivity : Activity() {
             })
         })
         petButton = Button(this).apply {
+            isAllCaps = false
             setOnClickListener {
                 val hidden = prefs.getBoolean(PetService.KEY_HIDDEN, false)
                 prefs.edit().putBoolean(PetService.KEY_HIDDEN, !hidden).apply(); refresh()
@@ -61,6 +71,7 @@ class MainActivity : Activity() {
         }
         root.addView(petButton, full)
         stopButton = Button(this).apply {
+            isAllCaps = false
             text = "Stop service"
             setOnClickListener {
                 PetService.running?.stopFromApp()
@@ -69,10 +80,12 @@ class MainActivity : Activity() {
         }
         root.addView(stopButton, full)
         root.addView(Button(this).apply {
+            isAllCaps = false
             text = "Open accessibility settings"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }, full)
         root.addView(Button(this).apply {
+            isAllCaps = false
             text = "Open app info (battery, restricted settings)"
             setOnClickListener { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         }, full)
@@ -101,7 +114,47 @@ class MainActivity : Activity() {
         })
         log = TextView(this).apply { textSize = 11f; typeface = Typeface.MONOSPACE; setTextIsSelectable(true) }
         root.addView(log)
-        setContentView(ScrollView(this).apply { addView(root) })
+        val scroll = ScrollView(this).apply { addView(root) }
+        setContentView(scroll)
+        layoutEdgeToEdge(scroll, root, pad)
+    }
+
+    /**
+     * Android 15 makes apps that target API 35 edge-to-edge: content is drawn behind the status and
+     * navigation bars, and the app must keep its own content clear of them. Rather than depend on how
+     * each Android version treats a system title bar, this screen has no title bar, goes edge-to-edge on
+     * every version, and pads itself by the bar sizes the system reports.
+     */
+    @Suppress("DEPRECATION")
+    private fun layoutEdgeToEdge(scroll: ScrollView, root: LinearLayout, pad: Int) {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(light, light)   // dark icons on our light background
+        } else {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        scroll.setBackgroundColor(Color.rgb(0xF6, 0xF5, 0xF8))
+        scroll.setOnApplyWindowInsetsListener { _, insets ->
+            val l: Int; val t: Int; val r: Int; val b: Int
+            if (Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                l = i.left; t = i.top; r = i.right; b = i.bottom
+            } else {
+                l = insets.systemWindowInsetLeft; t = insets.systemWindowInsetTop
+                r = insets.systemWindowInsetRight; b = insets.systemWindowInsetBottom
+            }
+            // Top: the scroll view itself stops below the status bar, so nothing scrolls up under it.
+            // Bottom: the content scrolls under the navigation bar but its end stays clear of it.
+            scroll.setPadding(l, t, r, 0)
+            root.setPadding(pad, pad, pad, pad + b)
+            insets
+        }
+        scroll.requestApplyInsets()
     }
 
     override fun onResume() { super.onResume(); refresh() }

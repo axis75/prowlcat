@@ -242,3 +242,15 @@ landed pounce or a caught ball.
   and doesn't need repeating.
 - Versions renumbered to 0.x milestones (see [CHANGELOG](../CHANGELOG.md)). `versionCode` keeps increasing (13)
   so updates still install over earlier builds.
+
+## 14. Change in 0.4.2 (versionCode 14): settings screen clear of the system bars
+**Problem:** on an Android 15 phone the top of the settings screen (status line, first instruction line) was hidden
+under the title bar. **Cause** (from the platform rules, not confirmed on the device): apps targeting API 35 are
+edge-to-edge by default on Android 15, so content is drawn behind the system bars and the app must keep clear
+of them itself ([behaviour change](https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge)).
+
+**Fix:** `MainActivity` uses `Theme.Material.Light.NoActionBar`, so there's no system title bar, and shows its own
+"ProwlCat" title instead. It goes edge-to-edge on every Android version, with transparent bars and dark icons,
+and pads itself by the reported system-bar and display-cutout insets. The scroll view starts below the status bar;
+the content's end clears the navigation bar. Button labels keep normal case. `MainActivityInsetsTest` checks the
+padding against simulated bars (96 px status, 48 px navigation) and that there's no system title bar.

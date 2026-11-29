@@ -6,7 +6,8 @@ installs over the previous one).
 
 | Version | Old label | versionCode | Commit | What changed |
 |---|---|---|---|---|
-| **0.4.1** | n/a | 13 | (this release) | "pet", not "cat", in settings and code; service renamed to `PetService` (re-enable it once after updating); versions renumbered |
+| **0.4.2** | n/a | 14 | (this release) | Settings screen no longer hidden under the title bar on Android 15 (edge-to-edge): own title, padded by the system bar sizes |
+| 0.4.1 | n/a | 13 | `3bb5c7e` | "pet", not "cat", in settings and code; service renamed to `PetService` (re-enable it once after updating); versions renumbered |
 | 0.4.0 | 2.5 | 12 | `99cfc24` | Cat stalks and pounces on a toy mouse; dog chases a ball and follows it down ledges |
 | 0.3.0 | 2.4 | 11 | `4cf4d1e` | Efficiency audit (allocation-free hot paths, faster scans, transparent idle window); public README with animations; MIT licence |
 | 0.2.3 | 2.3 | 10 | `e477cc0` | Spawns mid-screen; always settles fully visible (measured per-species extents) |

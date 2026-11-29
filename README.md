@@ -80,7 +80,7 @@ Requires Android 8.0 (API 26) or newer.
 ## How it works
 
 ```
-CatService (AccessibilityService)
+PetService (AccessibilityService)
  ├─ LedgeScanner  - accessibility tree → "ledges" (top edges of visible elements)  [background thread]
  └─ PetEngine     - frame loop + overlay windows                                   [main thread]
      ├─ PetBrain  - behaviour state machine + physics, driven by a Species profile
@@ -135,6 +135,57 @@ The tests cover, for every species:
 
 `PetRenderPreview` writes the pose sheets to `app/build/previews/`.
 
+### Release signing
+
+Release APKs are built and signed by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml))
+with a private keystore that is never committed (`keystore.properties`, `*.jks` and `*.keystore` are in
+`.gitignore`). Create the keystore once, keep it backed up, and reuse it for every release: Android only installs
+an update over an existing install if both are signed with the same key.
+
+```sh
+keytool -genkeypair -v -keystore prowlcat-release.jks -alias prowlcat -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Add these repository secrets (*Settings → Secrets and variables → Actions*):
+
+| Secret | Value |
+|---|---|
+| `PROWLCAT_KEYSTORE_BASE64` | the `.jks` file, base64-encoded |
+| `PROWLCAT_KEYSTORE_PASSWORD` | keystore password |
+| `PROWLCAT_KEY_ALIAS` | `prowlcat` |
+| `PROWLCAT_KEY_PASSWORD` | key password (the same as the keystore password for PKCS12 keystores, the JDK 9+ default) |
+
+To release, bump `versionName`/`versionCode`, then push a matching tag:
+
+```sh
+git tag v0.4.3 && git push origin v0.4.3
+```
+
+The workflow checks the tag matches `versionName`, builds `assembleRelease`, and attaches `ProwlCat-<version>.apk`
+to the GitHub release for that tag (creating it from `docs/releases/<version>.md` if it doesn't exist yet). It can
+also be run by hand from the Actions tab.
+
+To build a signed release locally instead (needs the Android SDK), create `keystore.properties` in the repo root,
+or set the `PROWLCAT_KEYSTORE_FILE`, `PROWLCAT_KEYSTORE_PASSWORD`, `PROWLCAT_KEY_ALIAS` and `PROWLCAT_KEY_PASSWORD`
+environment variables (values in the file win). `storeFile` is resolved relative to the repo root.
+
+```properties
+storeFile=prowlcat-release.jks
+storePassword=...
+keyAlias=prowlcat
+keyPassword=...
+```
+
+```sh
+./gradlew assembleRelease        # → app/build/outputs/apk/release/app-release.apk
+```
+
+Without signing configured, debug builds work as normal and release packaging stops with a message saying
+what's missing.
+
+Releases up to and including 0.4.2 were debug-signed. A release-signed build can't install over one of those,
+so uninstall the old app once first (then re-enable the accessibility service).
+
 ### Regenerating the animations
 ```sh
 ./gradlew testDebugUnitTest --tests '*ReadmeGifRender*' -PrenderGifs   # frames → app/build/readme-frames/
@@ -147,7 +198,7 @@ The scenes use seeded randomness. For each pet, the renderer simulates 2 minutes
 
 | Path | What |
 |---|---|
-| `app/src/main/java/com/example/prowlcat/` | `CatService`, `LedgeScanner`, `PetEngine`, `Overlay` (windows), `PetBrain`, `Species`, `PetPainter` + one painter per species, `MainActivity`, `CrashLog` |
+| `app/src/main/java/com/example/prowlcat/` | `PetService`, `LedgeScanner`, `PetEngine`, `Overlay` (windows), `PetBrain`, `Species`, `PetPainter` + one painter per species, `MainActivity`, `CrashLog` |
 | `app/src/test/java/com/example/prowlcat/` | Tests, pose-sheet and README renderers |
 | `docs/` | Specs, pose sheets, README animations |
 | `tools/make_gifs.py` | Builds the README GIFs from rendered frames |

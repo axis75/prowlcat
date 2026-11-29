@@ -10,7 +10,7 @@ import kotlin.math.sin
  * River otter: long, low body, thick tapering tail, sits up like a sentry and sleeps on its back.
  * RUN is a belly slide. Specials: 0 juggle a pebble, 1 groom face, 2 crack a shell on its tummy.
  */
-class OtterPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
+class OtterPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.random.Random.Default) : PetPainter(dp, brain, rng) {
     private val cFur = Color.rgb(0x8E, 0x5F, 0x3D)
     private val cDark = Color.rgb(0x6A, 0x43, 0x29)
     private val pFur = fill(cFur)
@@ -68,7 +68,8 @@ class OtterPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
         c.drawCircle(fx - 1f, hy + 1.1f, 0.55f, pShine)
         omegaMouth(c, fx, hy + 4.4f, 2.2f)
         blush(c, fx, hy + 2.4f, gap = 7.8f)
-        for (s in floatArrayOf(-1f, 1f)) {
+        for (i in 0..1) {
+            val s = if (i == 0) -1f else 1f
             c.drawLine(fx + s * 4.5f, hy + 3.5f, fx + s * 14f, hy + 1.5f, pWhisker)
             c.drawLine(fx + s * 4.5f, hy + 4.5f, fx + s * 14.5f, hy + 4.5f, pWhisker)
             c.drawLine(fx + s * 4.5f, hy + 5.5f, fx + s * 13.5f, hy + 7.5f, pWhisker)

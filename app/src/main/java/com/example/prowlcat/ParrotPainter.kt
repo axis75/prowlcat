@@ -10,7 +10,7 @@ import kotlin.math.sin
  * WALK is a side-step waddle, JUMP is flight, FALL is a flutter.
  * Specials: 0 dance, 1 talk, 2 hang upside down, 3 preen.
  */
-class ParrotPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
+class ParrotPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.random.Random.Default) : PetPainter(dp, brain, rng) {
     private val pGreen = fill(Color.rgb(0x45, 0xB5, 0x4C))
     private val pDarkGreen = fill(Color.rgb(0x2F, 0x94, 0x40))
     private val pBelly = fill(Color.rgb(0xB5, 0xE3, 0x6A))
@@ -42,7 +42,8 @@ class ParrotPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
     }
 
     private fun feet(c: Canvas) {
-        for (fx in floatArrayOf(-2f, 3f)) {
+        for (i in 0..1) {
+            val fx = if (i == 0) -2f else 3f
             c.drawLine(fx, -3f, fx - 1.6f, 0f, pFeet); c.drawLine(fx, -3f, fx + 1.8f, 0f, pFeet)
         }
     }

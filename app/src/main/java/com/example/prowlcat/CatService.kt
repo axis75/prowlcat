@@ -169,10 +169,11 @@ class CatService : AccessibilityService(), SharedPreferences.OnSharedPreferenceC
                 scanInFlight = false
                 lastScanAt = SystemClock.uptimeMillis()
                 if (result != null) {
-                    engine?.setLedges(result, size.x.toFloat(), size.y.toFloat(),
+                    val debug = if (prefs.getBoolean(KEY_SHOW_LEDGES, false))
                         "origin=($originX,$originY) from $originSource  manual=${manual / dp}dp  ledges=${result.size}\n" +
                         "last scan ${ms}ms / ${scanner.lastNodeCount} nodes   avg ${scanMsTotal / scanCount}ms over $scanCount scans   " +
-                        "fps≈${engine?.recentFps ?: 0}")
+                        "fps≈${engine?.recentFps ?: 0}" else ""
+                    engine?.setLedges(result, size.x.toFloat(), size.y.toFloat(), debug)
                 }
                 if (rescanWanted) { rescanWanted = false; scheduleScan(DEBOUNCE_MS) }
             }

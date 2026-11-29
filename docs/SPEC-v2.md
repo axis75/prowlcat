@@ -170,3 +170,25 @@ Exception: the parrot's speech bubble (about 53 dp sideways) isn't counted, so i
 `ExtentMeasureTest` renders every ground pose of every species over 3 s and fails if any drawing exceeds these
 values. `PetBrainTest.spawnsInTheMiddleAndNeverSettlesTooHigh` checks the spawn landing and that, over 15 min,
 no settled pet is too high or too close to the sides.
+
+## 11. Change in 2.4 (versionCode 11): efficiency audit
+Measured with `AllocationTest` (JVM bytes allocated; Robolectric) and `EngineEfficiencyTest`.
+
+| # | Where | Issue | Change |
+|---|---|---|---|
+| 1 | `PetBrain`, every frame while the pet or a prop falls | `filter{}.minByOrNull{}` built a list per frame | Allocation-free loops (`nearestLedge`, `firstLedgeCrossed`) |
+| 2 | Painters, every draw | `floatArrayOf(...)` / list-iterator loops | Index loops and static arrays |
+| 3 | `LedgeScanner`, every element | Clipping against higher windows built several small lists per element, even with nothing above | Fast path when no higher window overlaps the edge's row |
+| 4 | `SpriteWindow` idle pane | Empty spare window still composited | Idle pane gets window alpha 0, so the compositor can skip it (my understanding of SurfaceFlinger; not measured). It's made opaque, while still empty, when it's moved for the next handoff |
+| 5 | Scan | Debug readout text built every scan | Only built while "Show detected ledges" is on |
+
+| Bytes allocated | Cat | Dog | Otter | Owl | Parrot |
+|---|---|---|---|---|---|
+| Brain per frame, before → after | 6.6 → 4.5 | 5.3 → 1.2 | 1.0 → 0.9 | 1.1 → 1.0 | 1.9 → 1.2 |
+| Painter per draw, before → after | 7 → 7 | 4 → 4 | 29 → 5 | 120 → 10 | 418 → 400* |
+
+\* The parrot's figure in the mixed test comes from the test switching text effects every draw, which thrashes
+Robolectric's small text-layout cache. Measured pose by pose (as the app draws), every parrot pose allocates 0–9 B/draw.
+
+Frame rates and window-move rates are unchanged. Brain and painters now take an optional seeded `Random`
+(for reproducible tests and the README animations).

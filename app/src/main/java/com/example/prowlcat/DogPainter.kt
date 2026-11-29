@@ -11,7 +11,7 @@ import kotlin.math.sin
  * Tan puppy with floppy ears, an eye patch and a red collar.
  * Specials: 0 wag + pant, 1 dig, 2 scratch ear, 3 play bow.
  */
-class DogPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
+class DogPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.random.Random.Default) : PetPainter(dp, brain, rng) {
     private val cFur = Color.rgb(0xD9, 0xA0, 0x66)
     private val cDark = Color.rgb(0x8C, 0x5A, 0x32)
     private val pFur = fill(cFur)

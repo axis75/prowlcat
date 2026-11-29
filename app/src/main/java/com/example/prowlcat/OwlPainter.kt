@@ -9,7 +9,7 @@ import kotlin.math.sin
  * Round little owl, drawn front-on. WALK is a hop, JUMP is flight, FALL is a flutter down.
  * Specials: 0 hoot, 1 big quizzical head tilts, 2 wing stretch.
  */
-class OwlPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
+class OwlPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.random.Random.Default) : PetPainter(dp, brain, rng) {
     private val pBody = fill(Color.rgb(0x9A, 0x75, 0x52))
     private val pWing = fill(Color.rgb(0x7A, 0x5A, 0x3E))
     private val pFace = fill(Color.rgb(0xEA, 0xD8, 0xB4))
@@ -79,7 +79,8 @@ class OwlPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
         tilt: Float = 0f, beakOpen: Boolean = false, tuftDroop: Float = 0f, stretchSide: Float = 0f, stretch: Float = 0f,
     ) {
         // feet: three little toes each
-        for (fxp in floatArrayOf(-4f, 4f)) {
+        for (i in 0..1) {
+            val fxp = if (i == 0) -4f else 4f
             val fy = if (flying) 2f else 0f
             c.drawLine(fxp, -2f + fy, fxp - 1.8f, 0f + fy, pFeet); c.drawLine(fxp, -2f + fy, fxp, 0.4f + fy, pFeet); c.drawLine(fxp, -2f + fy, fxp + 1.8f, 0f + fy, pFeet)
         }
@@ -88,7 +89,8 @@ class OwlPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
 
         // head part (tufts, face) tilts together
         c.save(); c.rotate(tilt, 0f, -20f)
-        for (s in floatArrayOf(-1f, 1f)) {
+        for (si in 0..1) {
+            val s = if (si == 0) -1f else 1f
             path.reset()
             path.moveTo(s * 10.5f, -27f); path.lineTo(s * 12.5f, -37f + tuftDroop); path.lineTo(s * 5.5f, -30.5f); path.close()
             fillPath(c, path, pBody)
@@ -97,11 +99,13 @@ class OwlPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
 
         oval(c, -12.5f, -34f, 12.5f, 0f, pBody)
         oval(c, -8f, -19f, 8f, -1.5f, pBelly, outline = false)
-        for ((vx, vy) in CHEVRONS) {
+        for (k in 0 until CHEVRONS.size / 2) {
+            val vx = CHEVRONS[2 * k]; val vy = CHEVRONS[2 * k + 1]
             path.reset(); path.moveTo(vx - 1.3f, vy); path.lineTo(vx, vy + 1.1f); path.lineTo(vx + 1.3f, vy); c.drawPath(path, pChevron)
         }
         if (wingAngle == null) {
-            for (s in floatArrayOf(-1f, 1f)) {
+            for (si in 0..1) {
+            val s = if (si == 0) -1f else 1f
                 if (stretch > 0f && s == stretchSide) continue
                 oval(c, if (s < 0) -14f else 6.5f, -23f, if (s < 0) -6.5f else 14f, -4f, pWing)
             }
@@ -111,7 +115,8 @@ class OwlPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
         val fs = faceShift
         circle(c, -4.9f + fs, -23f, 6.4f, pFace, outline = false); circle(c, 4.9f + fs, -23f, 6.4f, pFace, outline = false)
         val shut = eyes == Eyes.SLEEPY || (eyes != Eyes.HAPPY && blinking)
-        for (s in floatArrayOf(-1f, 1f)) {
+        for (si in 0..1) {
+            val s = if (si == 0) -1f else 1f
             val ex = s * 4.9f + fs; val ey = -23.5f
             when {
                 eyes == Eyes.HAPPY -> { path.reset(); path.moveTo(ex - 2.8f, ey + 1f); path.quadTo(ex, ey - 2.6f, ex + 2.8f, ey + 1f); c.drawPath(path, pEyeLine) }
@@ -138,6 +143,7 @@ class OwlPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
     }
 
     companion object {
-        private val CHEVRONS = listOf(-3f to -15f, 3f to -15f, 0f to -11f, -3.5f to -7f, 3.5f to -7f)
+        /** Belly chevron positions as x, y pairs. */
+        private val CHEVRONS = floatArrayOf(-3f, -15f, 3f, -15f, 0f, -11f, -3.5f, -7f, 3.5f, -7f)
     }
 }

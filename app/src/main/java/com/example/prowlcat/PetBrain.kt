@@ -28,7 +28,12 @@ class Prop(val kind: Int, var x: Float, var y: Float) {
  * Behaviour + physics, driven by a [Species] profile. Positions are in overlay pixels;
  * (x, y) is the point between the pet's feet.
  */
-class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
+class PetBrain(
+    private val dp: Float,
+    val species: Species = Species.CAT,
+    /** Source of randomness; seed it for reproducible runs (tests, README animations). */
+    private val rng: Random = Random.Default,
+) {
     var x = 200f; var y = 0f
     var facing = 1f
     var pose = Pose.FALL; private set
@@ -89,15 +94,36 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
         }
         prop?.let { p ->
             if (p.state == PropState.RESTING) {
-                val l = ledges.filter { it.covers(p.x) && abs(it.y - p.y) <= snapTol }.minByOrNull { abs(it.y - p.y) }
+                val l = nearestLedge(p.x, p.y, snapTol, 0f)
                 if (l == null) { p.state = PropState.FALLING; p.age = 0f } else p.y = l.y
             }
         }
     }
 
-    private fun findLedgeNear(px: Float, py: Float, tol: Float): Ledge? =
-        ledges.filter { it.covers(px, -halfWidth * 0.3f) && abs(it.y - py) <= tol }
-            .minByOrNull { abs(it.y - py) }
+    private fun findLedgeNear(px: Float, py: Float, tol: Float): Ledge? = nearestLedge(px, py, tol, -halfWidth * 0.3f)
+
+    // The two lookups below run every frame while something is falling, so they're plain loops (no allocation).
+
+    /** Ledge covering px (with margin) whose y is nearest py, within tol. */
+    private fun nearestLedge(px: Float, py: Float, tol: Float, margin: Float): Ledge? {
+        var best: Ledge? = null; var bestD = Float.MAX_VALUE
+        for (i in ledges.indices) {
+            val l = ledges[i]
+            val d = abs(l.y - py)
+            if (d <= tol && d < bestD && l.covers(px, margin)) { best = l; bestD = d }
+        }
+        return best
+    }
+
+    /** Highest ledge covering px (with margin) that lies between y0 - 1 and y1: the one a faller lands on. */
+    private fun firstLedgeCrossed(px: Float, y0: Float, y1: Float, margin: Float): Ledge? {
+        var best: Ledge? = null
+        for (i in ledges.indices) {
+            val l = ledges[i]
+            if (l.y >= y0 - 1 && l.y <= y1 && (best == null || l.y < best.y) && l.covers(px, margin)) best = l
+        }
+        return best
+    }
 
     fun update(dt: Float) {
         poseTime += dt
@@ -107,7 +133,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
                 timer -= dt
                 if (timer <= 0) {
                     val s = species.specials[special]
-                    if (Random.nextFloat() < s.sleepAfter) setPose(Pose.SLEEP, rnd(species.sleepMin, species.sleepMax)) else decide()
+                    if (rng.nextFloat() < s.sleepAfter) setPose(Pose.SLEEP, rnd(species.sleepMin, species.sleepMax)) else decide()
                 }
             }
             Pose.WALK, Pose.RUN -> {
@@ -131,8 +157,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
             Pose.FALL -> {
                 vy = min(vy + gravity * species.fallGravityScale * dt, species.maxFallSpeedDp * dp)
                 val ny = y + vy * dt
-                val hit = ledges.filter { it.covers(x, -halfWidth * 0.3f) && it.y >= y - 1 && it.y <= ny }
-                    .minByOrNull { it.y }
+                val hit = firstLedgeCrossed(x, y, ny, -halfWidth * 0.3f)
                 when {
                     hit != null -> land(hit)
                     screenH > 0 && ny >= screenH -> land(Ledge(screenH, 0f, screenW))   // safety floor
@@ -144,7 +169,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
         updateProp(dt)
     }
 
-    private fun rnd(a: Float, b: Float) = a + Random.nextFloat() * (b - a)
+    private fun rnd(a: Float, b: Float) = a + rng.nextFloat() * (b - a)
 
     private fun land(l: Ledge?) {
         if (l == null) { vy = 0f; ledge = null; setPose(Pose.FALL); return }
@@ -159,7 +184,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
 
     private fun startSpecial(i: Int) {
         val s = species.specials[i]
-        special = i; specialSeed = Random.nextInt(1 shl 16)
+        special = i; specialSeed = rng.nextInt(1 shl 16)
         setPose(Pose.SPECIAL, rnd(s.minDur, s.maxDur))
     }
 
@@ -169,7 +194,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
         val sp = species
         val weights = floatArrayOf(sp.wJump, sp.wWalk, sp.wRun, sp.wKnock, sp.wSleep, sp.wSit) +
             sp.specials.map { it.weight }.toFloatArray()
-        var r = Random.nextFloat() * weights.sum()
+        var r = rng.nextFloat() * weights.sum()
         var choice = weights.lastIndex
         for (i in weights.indices) { r -= weights[i]; if (r < 0) { choice = i; break } }
 
@@ -191,7 +216,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
     private fun zoomies(lo: Float, hi: Float) {
         val far = if (x - lo > hi - x) lo else hi
         val back = if (far == lo) hi else lo
-        walkTo(far, run = true) { if (Random.nextFloat() < 0.5f) walkTo(back, run = true) else setPose(Pose.SIT, 2f) }
+        walkTo(far, run = true) { if (rng.nextFloat() < 0.5f) walkTo(back, run = true) else setPose(Pose.SIT, 2f) }
     }
 
     /** The pet was tapped: walk, run (flyers: fly along the ledge) or jump/fly, roughly a third each. */
@@ -204,7 +229,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
         val hi = min(l.x2 - halfWidth, screenW - edge)
         val roomy = hi - lo > halfWidth
         val fallback = { if (!tryJump()) setPose(Pose.SIT, 2f) }
-        when (Random.nextInt(3)) {
+        when (rng.nextInt(3)) {
             0 -> if (roomy) walkTo(farPoint(lo, hi), run = false) else fallback()
             1 -> when {
                 species.flies -> if (!flyAlong(l)) fallback()
@@ -230,9 +255,9 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
         if (species.knockProps.isEmpty() || prop != null || l.width < halfWidth * 4) return false
         // Pick an edge the prop can actually fall off (not the screen edge).
         val edges = listOf(1f to l.x2, -1f to l.x1).filter { (_, e) -> e > 12 * dp && e < screenW - 12 * dp }
-        val (d, e) = edges.randomOrNull() ?: return false
+        val (d, e) = edges.randomOrNull(rng) ?: return false
         knockDir = d; knockEdge = e
-        val p = Prop(species.knockProps.random(), e - d * 7 * dp, l.y)
+        val p = Prop(species.knockProps.random(rng), e - d * 7 * dp, l.y)
         prop = p
         walkTo(p.x - d * pawReach, run = false) {
             facing = d; lastTap = -1
@@ -268,7 +293,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
                 p.vy += gravity * dt
                 val ny = p.y + p.vy * dt
                 p.x += p.vx * dt; p.rot += p.vrot * dt
-                val hit = if (p.vy > 0) ledges.filter { it.covers(p.x) && it.y >= p.y - 1 && it.y <= ny }.minByOrNull { it.y } else null
+                val hit = if (p.vy > 0) firstLedgeCrossed(p.x, p.y, ny, 0f) else null
                 if (hit == null) p.y = ny
                 else {
                     p.y = hit.y
@@ -291,7 +316,7 @@ class PetBrain(private val dp: Float, val species: Species = Species.CAT) {
                 gapTo(l) <= maxJumpDx
         }
         // Nothing in range: if stuck low down, make a big leap to the nearest ledge above instead.
-        val target = candidates.randomOrNull()
+        val target = candidates.randomOrNull(rng)
             ?: ledges.filter { it.y < y - 12 * dp && it.width >= halfWidth * 2 && gapTo(it) <= maxJumpDx }
                 .maxByOrNull { it.y }
             ?: return false

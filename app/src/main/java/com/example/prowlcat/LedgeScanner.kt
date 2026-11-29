@@ -50,7 +50,10 @@ class LedgeScanner(private val dp: Float) {
                         visited++
                         n.getBoundsInScreen(r)
                         if (r.intersect(wr) && r.width() >= minWidth && r.height() >= minHeight) {
-                            for ((a, b) in subtractCovered(r.top, r.left, r.right, covered)) {
+                            if (covered.none { r.top >= it.top && r.top < it.bottom && it.right > r.left && it.left < r.right }) {
+                                // fast path (the common case): nothing above overlaps this edge, no clipping needed
+                                raw += Ledge((r.top - offsetY).toFloat(), (r.left - offsetX).toFloat(), (r.right - offsetX).toFloat())
+                            } else for ((a, b) in subtractCovered(r.top, r.left, r.right, covered)) {
                                 if (b - a >= minWidth) raw += Ledge(
                                     (r.top - offsetY).toFloat(),
                                     (a - offsetX).toFloat(), (b - offsetX).toFloat()

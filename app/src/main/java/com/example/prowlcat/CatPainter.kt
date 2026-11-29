@@ -9,7 +9,7 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /** The ginger tabby from V1. */
-class CatPainter(dp: Float, brain: PetBrain) : PetPainter(dp, brain) {
+class CatPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.random.Random.Default) : PetPainter(dp, brain, rng) {
     private val cFur = Color.rgb(0xF4, 0xA8, 0x5E)
     private val cStripe = Color.rgb(0xD8, 0x7F, 0x3A)
     private val pFur = fill(cFur)

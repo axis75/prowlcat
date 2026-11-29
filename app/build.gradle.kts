@@ -9,8 +9,8 @@ android {
         applicationId = "com.example.prowlcat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.3"
+        versionCode = 11
+        versionName = "2.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -26,5 +26,9 @@ dependencies {
 }
 tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
-    systemProperty("previewDir", "/tmp/claude-0/-home-user/024aa477-6ef4-5002-9294-e036e0578e23/scratchpad/previews")
+    // pose sheets and README animation frames are written under build/
+    systemProperty("previewDir", layout.buildDirectory.dir("previews").get().asFile.absolutePath)
+    systemProperty("gifFramesDir", layout.buildDirectory.dir("readme-frames").get().asFile.absolutePath)
+    // README animation frames are only rendered on request: ./gradlew testDebugUnitTest -PrenderGifs
+    systemProperty("renderGifs", (project.findProperty("renderGifs") != null).toString())
 }

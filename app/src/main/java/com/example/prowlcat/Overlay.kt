@@ -48,6 +48,8 @@ class PaneInfo(val width: Int, val height: Int, val lpX: Int, val lpY: Int, val 
  *     drawn in the spare and it becomes the active pane;
  *  3. the old pane keeps its last frame for one more frame, then is cleared. Both panes are correctly
  *     placed by then, so the overlap is in the same spot and invisible.
+ *  4. The idle pane has window alpha 0, so the compositor can skip it; it's made opaque (while still empty)
+ *     when it's moved for the next handoff.
  *
  * The draw callback receives a canvas already translated so it can draw in overlay coordinates.
  */
@@ -97,7 +99,11 @@ class SpriteWindow(
     fun attach(px: Float, py: Float) {
         if (attached) return
         active = 0; pending = -1; linger = -1
-        for (p in panes) { place(p, px, py); wm.addView(p.view, p.lp) }
+        for (p in panes) {
+            place(p, px, py)
+            p.lp.alpha = if (p.index == active) 1f else 0f   // idle pane: fully transparent, so not composited
+            wm.addView(p.view, p.lp)
+        }
         lastX = px; lastY = py; lastT = SystemClock.uptimeMillis()
         attached = true
     }
@@ -117,7 +123,13 @@ class SpriteWindow(
         val vy = ((py - lastY) / dt).coerceIn(-3000f, 3000f)
         lastX = px; lastY = py; lastT = now
 
-        if (linger >= 0) { val l = linger; linger = -1; panes[l].view.invalidate() }   // now clear it
+        if (linger >= 0) {
+            // now clear it, and make it fully transparent so the system skips it until it's needed again
+            val l = linger; linger = -1
+            panes[l].view.invalidate()
+            panes[l].lp.alpha = 0f
+            runCatching { wm.updateViewLayout(panes[l].view, panes[l].lp) }
+        }
 
         if (pending >= 0) {
             panes[pending].view.getLocationOnScreen(tmpLoc)
@@ -135,6 +147,7 @@ class SpriteWindow(
             val leadX = (vx * LEAD_S).coerceIn(-marginX * 0.6f, marginX * 0.6f)
             val leadY = (vy * LEAD_S).coerceIn(-marginBottom * 0.6f, marginTop * 0.6f)
             place(panes[spare], px + leadX, py + leadY)
+            panes[spare].lp.alpha = 1f        // still empty, so becoming opaque now shows nothing
             moves++
             runCatching { wm.updateViewLayout(panes[spare].view, panes[spare].lp) }
             pending = spare; pendingSince = now

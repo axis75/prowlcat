@@ -15,7 +15,12 @@ enum class Eyes { OPEN, WIDE, SLEEPY, HAPPY }
  *
  * Subclasses draw one pose in a local frame: units are dp, +x is "forward", y = 0 is the surface.
  */
-abstract class PetPainter(protected val dp: Float, protected val brain: PetBrain) {
+abstract class PetPainter(
+    protected val dp: Float,
+    protected val brain: PetBrain,
+    /** Randomness for blinks and ear twitches; seed it for reproducible renders. */
+    private val rng: Random = Random.Default,
+) {
     protected var blinkT = 3f          // < 0 while blinking
     private var blinkLen = 0.15f       // occasionally a long "slow blink"
     protected var earTwitchT = 5f      // < 0 while an ear is twitching
@@ -77,11 +82,11 @@ abstract class PetPainter(protected val dp: Float, protected val brain: PetBrain
     fun tick(dt: Float) {
         blinkT -= dt
         if (blinkT < -blinkLen) {
-            blinkT = Random.nextFloat() * 4 + 2
-            blinkLen = if (Random.nextFloat() < 0.25f) 0.9f else 0.15f
+            blinkT = rng.nextFloat() * 4 + 2
+            blinkLen = if (rng.nextFloat() < 0.25f) 0.9f else 0.15f
         }
         earTwitchT -= dt
-        if (earTwitchT < -0.25f) earTwitchT = Random.nextFloat() * 6 + 3
+        if (earTwitchT < -0.25f) earTwitchT = rng.nextFloat() * 6 + 3
     }
 
     fun drawLedges(c: Canvas, ledges: List<Ledge>, text: String, height: Int) {
@@ -238,28 +243,30 @@ abstract class PetPainter(protected val dp: Float, protected val brain: PetBrain
             }
             Species.PROP_BONE -> {
                 c.drawRect(-4.5f, -3.4f, 4.5f, -1.4f, pBone)
-                for (sx in floatArrayOf(-5.2f, 5.2f)) for (sy in floatArrayOf(-3.8f, -1.2f)) c.drawCircle(sx, sy, 1.7f, pBone)
-                path.reset()
-                path.addRect(-4.5f, -3.4f, 4.5f, -1.4f, Path.Direction.CW)
+                boneKnobs(c, pBone)
                 c.drawLine(-4f, -3.4f, 4f, -3.4f, pThinLine); c.drawLine(-4f, -1.4f, 4f, -1.4f, pThinLine)
-                for (sx in floatArrayOf(-5.2f, 5.2f)) for (sy in floatArrayOf(-3.8f, -1.2f)) c.drawCircle(sx, sy, 1.7f, pThinLine)
+                boneKnobs(c, pThinLine)
                 c.drawRect(-4.6f, -3.3f, 4.6f, -1.5f, pBone)
             }
             Species.PROP_CRACKER -> {
                 oval.set(-4.5f, -8f, 4.5f, 0f); c.drawRoundRect(oval, 1.2f, 1.2f, pCracker); c.drawRoundRect(oval, 1.2f, 1.2f, pLine)
-                for (dx in floatArrayOf(-2f, 0f, 2f)) for (dy in floatArrayOf(-5.6f, -2.6f)) c.drawCircle(dx, dy, 0.55f, pCrackerDot)
+                for (i in 0..5) c.drawCircle(-2f + (i % 3) * 2f, if (i < 3) -5.6f else -2.6f, 0.55f, pCrackerDot)
             }
         }
         c.restoreToCount(layer)
     }
 
+    private fun boneKnobs(c: Canvas, p: Paint) {
+        for (i in 0..3) c.drawCircle(if (i < 2) -5.2f else 5.2f, if (i % 2 == 0) -3.8f else -1.2f, 1.7f, p)
+    }
+
     companion object {
-        fun forSpecies(dp: Float, brain: PetBrain): PetPainter = when (brain.species.id) {
-            "dog" -> DogPainter(dp, brain)
-            "otter" -> OtterPainter(dp, brain)
-            "owl" -> OwlPainter(dp, brain)
-            "parrot" -> ParrotPainter(dp, brain)
-            else -> CatPainter(dp, brain)
+        fun forSpecies(dp: Float, brain: PetBrain, rng: Random = Random.Default): PetPainter = when (brain.species.id) {
+            "dog" -> DogPainter(dp, brain, rng)
+            "otter" -> OtterPainter(dp, brain, rng)
+            "owl" -> OwlPainter(dp, brain, rng)
+            "parrot" -> ParrotPainter(dp, brain, rng)
+            else -> CatPainter(dp, brain, rng)
         }
     }
 }

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">ProwlCat</string>
+    <string name="service_desc">Shows a cat that walks on and sits on the edges of on-screen elements. It reads the positions of UI elements to find ledges, and doesn\'t store or send anything.</string>
+</resources>

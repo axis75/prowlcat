@@ -25,7 +25,7 @@ class OwlPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.
         when (pose) {
             Pose.WALK -> { c.translate(0f, -abs(sin(t * 8f)) * 5f); drawOwl(c, Eyes.OPEN) }
             Pose.CROUCH -> { c.scale(1.06f, 0.88f); drawOwl(c, Eyes.WIDE, wingAngle = 15f) }
-            Pose.KNOCK -> drawOwl(c, Eyes.OPEN)
+            Pose.KNOCK, Pose.STALK, Pose.PIN, Pose.CHASE, Pose.CARRY -> drawOwl(c, Eyes.OPEN)   // (not used by the owl)
             Pose.RUN, Pose.JUMP -> drawOwl(c, Eyes.OPEN, wingAngle = sin(t * 16f) * 45f - 15f, flying = true)
             Pose.FALL -> drawOwl(c, Eyes.WIDE, wingAngle = sin(t * 22f) * 40f - 10f, flying = true)
             Pose.SIT -> {

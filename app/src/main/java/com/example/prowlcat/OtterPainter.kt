@@ -38,6 +38,11 @@ class OtterPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotli
                 1 -> drawGroom(c, t)
                 else -> drawOnBack(c, t, sleeping = false)
             }
+            // cat / dog behaviours; not used by the otter
+            Pose.STALK -> drawStanding(c, walkPhase = t * 6f, crouch = 2f)
+            Pose.PIN -> drawStanding(c, crouch = 3f)
+            Pose.CHASE -> drawSlide(c, t)
+            Pose.CARRY -> drawSentry(c, t, 0f)
         }
     }
 

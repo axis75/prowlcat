@@ -94,24 +94,29 @@ class ReadmeGifRender {
 
     @Test fun speciesScenes() {
         assumeTrue(System.getProperty("renderGifs") == "true")
-        val total = 120 * fps; val window = 10 * fps
+        val total = 300 * fps; val window = 10 * fps
         for ((i, sp) in Species.ALL.withIndex()) {
-            val seed = 11 + i * 7
-            val info = ArrayList<FrameInfo>(total)
-            simulate(sp, seed, total) { _, b, _ -> info += FrameInfo(b.pose, b.special, b.prop?.state == PropState.FALLING) }
-            // score each window: variety of poses/specials, jumps, knock-offs; long naps are dull
-            var best = 0; var bestScore = -1e9
-            var start = 2 * fps
-            while (start + window <= total) {
-                val w = info.subList(start, start + window)
-                val kinds = w.map { if (it.pose == Pose.SPECIAL) "s${it.special}" else it.pose.name }.toSet()
-                val score = kinds.size * 2.0 +
-                    (if (w.any { it.pose == Pose.JUMP }) 3 else 0) +
-                    (if (w.any { it.propFalling }) 4 else 0) +
-                    w.filter { it.pose == Pose.SPECIAL }.map { it.special }.toSet().size * 2.0 -
-                    w.count { it.pose == Pose.SLEEP } / 25.0 - w.count { it.pose == Pose.SIT } / 40.0
-                if (score > bestScore) { bestScore = score; best = start }
-                start += fps / 2
+            // try several seeds and keep the liveliest 10 s window of any of them
+            var seed = 0; var best = 0; var bestScore = -1e9
+            for (k in 0 until 6) {
+                val sd = 11 + i * 7 + k * 101
+                val info = ArrayList<FrameInfo>(total)
+                simulate(sp, sd, total) { _, b, _ -> info += FrameInfo(b.pose, b.special, b.prop?.state == PropState.FALLING) }
+                // score each window: variety of poses/specials, jumps, knock-offs, pounces, catches; long naps are dull
+                var start = 2 * fps
+                while (start + window <= total) {
+                    val w = info.subList(start, start + window)
+                    val kinds = w.map { if (it.pose == Pose.SPECIAL) "s${it.special}" else it.pose.name }.toSet()
+                    val score = kinds.size * 2.0 +
+                        (if (w.any { it.pose == Pose.JUMP }) 3 else 0) +
+                        (if (w.any { it.propFalling }) 4 else 0) +
+                        (if (w.any { it.pose == Pose.PIN }) 8 else 0) +        // a pounce that lands
+                        (if (w.any { it.pose == Pose.CARRY }) 8 else 0) +      // a caught ball
+                        w.filter { it.pose == Pose.SPECIAL }.map { it.special }.toSet().size * 2.0 -
+                        w.count { it.pose == Pose.SLEEP } / 25.0 - w.count { it.pose == Pose.SIT } / 40.0
+                    if (score > bestScore) { bestScore = score; best = start; seed = sd }
+                    start += fps / 2
+                }
             }
             val dir = File(outRoot, sp.id).apply { deleteRecursively(); mkdirs() }
             val bmp = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)

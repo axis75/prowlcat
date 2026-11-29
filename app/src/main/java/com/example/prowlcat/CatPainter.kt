@@ -30,7 +30,30 @@ class CatPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.
             Pose.SIT -> drawSitting(c, t)
             Pose.SLEEP -> drawSleeping(c, t)
             Pose.SPECIAL -> if (brain.special == 0) drawKnead(c, t) else drawBat(c, t)
+            Pose.STALK -> drawStanding(c, walkPhase = t * 5f, crouch = 6f, headTilt = 8f)   // low, slow creep
+            Pose.PIN -> drawPin(c, t)
+            Pose.CHASE -> drawRun(c, t * 22f)       // (dog behaviour; not used by the cat)
+            Pose.CARRY -> drawSitting(c, t)
         }
+    }
+
+    /** Landed on the toy mouse: front paws stretched out pinning it, tail up and flicking, very pleased. */
+    private fun drawPin(c: Canvas, t: Float) {
+        val by = -8f
+        val sway = sin(t * 6f) * 3f
+        path.reset(); path.moveTo(-13f, by - 2f)
+        path.cubicTo(-21f, by - 4f, -22f + sway, by - 14f, -18f + sway, by - 20f)
+        tail(c, path)
+        tailTip(c, -18f + sway, by - 20f, 3.2f)
+        leg(c, -9f, by + 3f, -12f, -1.5f)
+        oval(c, -15f, by - 7f, 12f, by + 6f, pFur)
+        oval(c, -7f, by + 1f, 8f, by + 5.5f, pCream, outline = false)
+        c.drawLine(-6f, by - 6.5f, -5f, by - 3f, pStripe)
+        c.drawLine(-2f, by - 6.8f, -1.5f, by - 3.2f, pStripe)
+        leg(c, -11f, by + 4f, -14f, -1.5f)
+        leg(c, 8f, by + 2f, 19f, -1.5f, bean = true)
+        leg(c, 10f, by + 3f, 21.5f, -1.2f, bean = true)
+        head(c, 13f, by - 8f, Eyes.HAPPY, tilt = 14f)
     }
 
     // ---------- parts ----------

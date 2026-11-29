@@ -9,16 +9,34 @@ import kotlin.random.Random
  * Generic poses. SPECIAL plays species action number [PetBrain.special] (see [Species.specials]).
  * For flyers, JUMP is a flight between two points and FALL is a flutter down.
  */
-enum class Pose { SIT, WALK, RUN, CROUCH, JUMP, FALL, SLEEP, KNOCK, SPECIAL }
+enum class Pose {
+    SIT, WALK, RUN, CROUCH, JUMP, FALL, SLEEP, KNOCK, SPECIAL,
+    /** Cat: creeping low towards a toy mouse. */
+    STALK,
+    /** Cat: landed on the toy mouse, pinning it. */
+    PIN,
+    /** Dog: running after a rolling ball. */
+    CHASE,
+    /** Dog: sitting with the ball in its mouth. */
+    CARRY,
+}
 
 /** Poses in which the pet is standing on a ledge (and should ride along with it / fall if it vanishes). */
-private val GROUNDED = setOf(Pose.SIT, Pose.WALK, Pose.RUN, Pose.CROUCH, Pose.SLEEP, Pose.KNOCK, Pose.SPECIAL)
+private val GROUNDED = setOf(
+    Pose.SIT, Pose.WALK, Pose.RUN, Pose.CROUCH, Pose.SLEEP, Pose.KNOCK, Pose.SPECIAL,
+    Pose.STALK, Pose.PIN, Pose.CHASE, Pose.CARRY,
+)
 
-enum class PropState { RESTING, FALLING, LANDED }
+/** ROLLING: a chase ball rolling along a ledge. HELD: in the dog's mouth (drawn by the dog, not the prop window). */
+enum class PropState { RESTING, FALLING, LANDED, ROLLING, HELD }
 
 /** Something small for the pet to push off a ledge. (x, y) = bottom centre. kind picks the drawing. */
 class Prop(val kind: Int, var x: Float, var y: Float) {
     var vx = 0f; var vy = 0f; var rot = 0f; var vrot = 0f
+    /** A ball the dog chases: it keeps rolling after landing instead of lying still and fading. */
+    var chase = false
+    /** Which way the prop faces (the toy mouse), 1 or -1. */
+    var dir = 1f
     var state = PropState.RESTING
     var age = 0f          // seconds in the current state
     val alpha get() = if (state == PropState.LANDED) (1f - (age - 1.5f)).coerceIn(0f, 1f) else 1f
@@ -58,6 +76,8 @@ class PetBrain(
     /** Ledges higher than this can't be stood on: the pet wouldn't fit below the top of the screen. */
     private val minLedgeY = (species.topExtentDp + 2f) * dp
     private val pawReach = (species.halfWidthDp + 2f) * dp   // distance from centre to the prop being pushed
+    private val stalkSpeed = 22 * dp
+    private val ballRadius = 4.6f * dp
 
     private var ledges: List<Ledge> = emptyList()
     private var ledge: Ledge? = null
@@ -70,6 +90,10 @@ class PetBrain(
     // jump / flight parameters
     private var sx = 0f; private var sy = 0f; private var tx = 0f; private var ty = 0f
     private var jDur = 0.5f; private var jH = 0f
+
+    /** Run when the current jump lands (pounce → pin, chase → keep chasing). Cleared if it lands nowhere. */
+    private var onLand: (() -> Unit)? = null
+    private var chaseTime = 0f
 
     // knock-off state
     private var knockDir = 1f
@@ -85,7 +109,7 @@ class PetBrain(
         screenH = height
         if (pose in GROUNDED) {
             val l = findLedgeNear(x, y, snapTol)
-            if (l == null) { ledge = null; vy = 0f; afterWalk = null; setPose(Pose.FALL) }
+            if (l == null) { ledge = null; vy = 0f; afterWalk = null; onLand = null; setPose(Pose.FALL) }
             else {
                 ledge = l; y = l.y
                 walkTarget = walkTarget.coerceIn(l.x1 + halfWidth, max(l.x1 + halfWidth, l.x2 - halfWidth))
@@ -93,7 +117,7 @@ class PetBrain(
             }
         }
         prop?.let { p ->
-            if (p.state == PropState.RESTING) {
+            if (p.state == PropState.RESTING || p.state == PropState.ROLLING) {
                 val l = nearestLedge(p.x, p.y, snapTol, 0f)
                 if (l == null) { p.state = PropState.FALLING; p.age = 0f } else p.y = l.y
             }
@@ -136,10 +160,10 @@ class PetBrain(
                     if (rng.nextFloat() < s.sleepAfter) setPose(Pose.SLEEP, rnd(species.sleepMin, species.sleepMax)) else decide()
                 }
             }
-            Pose.WALK, Pose.RUN -> {
+            Pose.WALK, Pose.RUN, Pose.STALK -> {
                 val d = walkTarget - x
                 facing = if (d >= 0) 1f else -1f
-                val step = (if (pose == Pose.RUN) runSpeed else walkSpeed) * dt
+                val step = when (pose) { Pose.RUN -> runSpeed; Pose.STALK -> stalkSpeed; else -> walkSpeed } * dt
                 if (abs(d) <= step) {
                     x = walkTarget
                     val next = afterWalk; afterWalk = null
@@ -147,6 +171,24 @@ class PetBrain(
                 } else x += step * facing
             }
             Pose.KNOCK -> updateKnock()
+            Pose.PIN -> {
+                timer -= dt
+                if (timer <= 0) {
+                    prop?.let { if (it.kind == Species.PROP_MOUSE) { it.state = PropState.LANDED; it.age = 1.5f } }  // caught: fade
+                    setPose(Pose.SIT, rnd(2f, 3.5f))
+                }
+            }
+            Pose.CHASE -> updateChase(dt)
+            Pose.CARRY -> {
+                timer -= dt
+                if (timer <= 0) {
+                    prop?.let {   // drop the ball in front, where it fades
+                        it.state = PropState.LANDED; it.age = 0.5f; it.vx = 0f
+                        it.x = x + facing * (halfWidth + 4 * dp); it.y = y; it.rot = 0f
+                    }
+                    setPose(Pose.SIT, rnd(2f, 3.5f))
+                }
+            }
             Pose.CROUCH -> { timer -= dt; if (timer <= 0) setPose(Pose.JUMP) }
             Pose.JUMP -> {
                 val p = min(1f, poseTime / jDur)
@@ -166,20 +208,27 @@ class PetBrain(
             }
         }
         x = x.coerceIn(edge, max(edge, screenW - edge))
+        // a ball only stays in the mouth while carrying (e.g. if the ledge vanished, it's dropped)
+        prop?.let {
+            if (it.state == PropState.HELD && pose != Pose.CARRY) {
+                it.state = PropState.FALLING; it.x = x + facing * 16 * dp; it.y = y - 14 * dp; it.vx = 0f; it.vy = 0f; it.age = 0f
+            }
+        }
         updateProp(dt)
     }
 
     private fun rnd(a: Float, b: Float) = a + rng.nextFloat() * (b - a)
 
     private fun land(l: Ledge?) {
-        if (l == null) { vy = 0f; ledge = null; setPose(Pose.FALL); return }
+        if (l == null) { vy = 0f; ledge = null; onLand = null; setPose(Pose.FALL); return }
         ledge = l; y = l.y; vy = 0f
-        setPose(Pose.SIT, rnd(1.5f, 3.5f))
+        val next = onLand; onLand = null
+        if (next != null) next() else setPose(Pose.SIT, rnd(1.5f, 3.5f))
     }
 
-    private fun walkTo(target: Float, run: Boolean, then: (() -> Unit)? = null) {
+    private fun walkTo(target: Float, pose: Pose = Pose.WALK, then: (() -> Unit)? = null) {
         walkTarget = target.coerceIn(edge, max(edge, screenW - edge)); afterWalk = then
-        setPose(if (run) Pose.RUN else Pose.WALK)
+        setPose(pose)
     }
 
     private fun startSpecial(i: Int) {
@@ -192,7 +241,7 @@ class PetBrain(
     private fun decide() {
         val l = ledge ?: run { setPose(Pose.FALL); return }
         val sp = species
-        val weights = floatArrayOf(sp.wJump, sp.wWalk, sp.wRun, sp.wKnock, sp.wSleep, sp.wSit) +
+        val weights = floatArrayOf(sp.wJump, sp.wWalk, sp.wRun, sp.wKnock, sp.wSleep, sp.wSit, sp.wPounce, sp.wChase) +
             sp.specials.map { it.weight }.toFloatArray()
         var r = rng.nextFloat() * weights.sum()
         var choice = weights.lastIndex
@@ -202,12 +251,14 @@ class PetBrain(
         val hi = min(l.x2 - halfWidth, screenW - edge)
         val ok = when (choice) {
             0 -> tryJump()
-            1 -> (hi - lo > halfWidth).also { if (it) walkTo(rnd(lo, hi), run = false) }
+            1 -> (hi - lo > halfWidth).also { if (it) walkTo(rnd(lo, hi)) }
             2 -> if (sp.flies) flyAlong(l) else (hi - lo > halfWidth * 4).also { if (it) zoomies(lo, hi) }
             3 -> tryKnock(l)
             4 -> { setPose(Pose.SLEEP, rnd(sp.sleepMin, sp.sleepMax)); true }
             5 -> { setPose(Pose.SIT, rnd(1f, 4f)); true }
-            else -> { startSpecial(choice - 6); true }
+            6 -> tryPounce(l)
+            7 -> tryChase(l)
+            else -> { startSpecial(choice - 8); true }
         }
         if (!ok) setPose(Pose.SIT, rnd(1f, 3f))
     }
@@ -216,29 +267,29 @@ class PetBrain(
     private fun zoomies(lo: Float, hi: Float) {
         val far = if (x - lo > hi - x) lo else hi
         val back = if (far == lo) hi else lo
-        walkTo(far, run = true) { if (rng.nextFloat() < 0.5f) walkTo(back, run = true) else setPose(Pose.SIT, 2f) }
+        walkTo(far, Pose.RUN) { if (rng.nextFloat() < 0.5f) walkTo(back, Pose.RUN) else setPose(Pose.SIT, 2f) }
     }
 
     /** The pet was tapped: walk, run (flyers: fly along the ledge) or jump/fly, roughly a third each. */
     fun poke() {
         if (pose !in GROUNDED || pose == Pose.CROUCH) return
         val l = ledge ?: return
-        afterWalk = null
-        prop?.let { if (it.state == PropState.RESTING) prop = null }   // abandon any knock-off in progress
+        afterWalk = null; onLand = null
+        prop?.let { if (it.state != PropState.FALLING) prop = null }   // abandon any knock-off / pounce / chase
         val lo = max(l.x1 + halfWidth, edge)
         val hi = min(l.x2 - halfWidth, screenW - edge)
         val roomy = hi - lo > halfWidth
         val fallback = { if (!tryJump()) setPose(Pose.SIT, 2f) }
         when (rng.nextInt(3)) {
-            0 -> if (roomy) walkTo(farPoint(lo, hi), run = false) else fallback()
+            0 -> if (roomy) walkTo(farPoint(lo, hi)) else fallback()
             1 -> when {
                 species.flies -> if (!flyAlong(l)) fallback()
-                roomy -> walkTo(if (x - lo > hi - x) lo else hi, run = true) { setPose(Pose.SIT, 2f) }
+                roomy -> walkTo(if (x - lo > hi - x) lo else hi, Pose.RUN) { setPose(Pose.SIT, 2f) }
                 else -> fallback()
             }
             else -> if (!tryJump()) {
                 if (species.flies && flyAlong(l)) Unit
-                else if (roomy) walkTo(if (x - lo > hi - x) lo else hi, run = !species.flies) else setPose(Pose.SIT, 2f)
+                else if (roomy) walkTo(if (x - lo > hi - x) lo else hi, if (species.flies) Pose.WALK else Pose.RUN) else setPose(Pose.SIT, 2f)
             }
         }
     }
@@ -259,7 +310,7 @@ class PetBrain(
         knockDir = d; knockEdge = e
         val p = Prop(species.knockProps.random(rng), e - d * 7 * dp, l.y)
         prop = p
-        walkTo(p.x - d * pawReach, run = false) {
+        walkTo(p.x - d * pawReach) {
             facing = d; lastTap = -1
             setPose(Pose.KNOCK, 0f)
         }
@@ -298,11 +349,101 @@ class PetBrain(
                 else {
                     p.y = hit.y
                     if (p.vy > 350 * dp) { p.vy = -p.vy * 0.3f; p.vx *= 0.5f; p.vrot *= 0.5f }
+                    else if (p.chase) { p.state = PropState.ROLLING; p.vy = 0f; p.vx *= 0.8f; p.age = 0f }   // keeps rolling
                     else { p.state = PropState.LANDED; p.age = 0f; p.rot = if (abs(p.rot % 180f) > 45f) 90f * knockDir else 0f }
                 }
                 if (p.y > 10000 * dp) prop = null
             }
             PropState.LANDED -> if (p.age > 2.5f) prop = null
+            PropState.ROLLING -> {
+                // rolling friction, spin to match, bounce off the screen sides, fall off ledge ends
+                val decel = BALL_FRICTION_DP * dp * dt
+                p.vx = if (abs(p.vx) <= decel) 0f else p.vx - decel * kotlin.math.sign(p.vx)
+                p.x += p.vx * dt
+                p.rot += (p.vx * dt / ballRadius) * 57.3f
+                val m = 6 * dp
+                if (p.x < m || p.x > screenW - m) { p.x = p.x.coerceIn(m, screenW - m); p.vx = -p.vx * 0.5f }
+                if (nearestLedge(p.x, p.y, 4 * dp, 0f) == null) { p.state = PropState.FALLING; p.vy = 0f; p.vrot = 0f; p.age = 0f }
+                else if (abs(p.vx) < 6 * dp) { p.vx = 0f; p.state = PropState.RESTING; p.age = 0f }
+            }
+            PropState.HELD -> {}
+        }
+    }
+
+    // ---------- cat: stalk and pounce on a toy mouse ----------
+
+    private fun tryPounce(l: Ledge): Boolean {
+        if (!species.pounces || prop != null) return false
+        val lo = max(l.x1 + halfWidth, edge); val hi = min(l.x2 - halfWidth, screenW - edge)
+        val d = if (hi - x >= x - lo) 1f else -1f
+        val room = if (d > 0) hi - x else x - lo
+        if (room < 110 * dp) return false
+        val mouseX = x + d * rnd(110 * dp, min(170 * dp, room))
+        prop = Prop(Species.PROP_MOUSE, mouseX, l.y).also { it.dir = -d }   // the mouse faces the cat
+        val gap = rnd(55f, 75f) * dp
+        facing = d
+        walkTo(mouseX - d * gap, Pose.STALK) {
+            facing = d
+            // long butt-wiggle, then a low, quick leap that lands with the front paws on the mouse
+            startArc(mouseX - d * pawReach * 0.8f, l.y, crouch = rnd(0.8f, 1.2f), height = 16 * dp, duration = 0.34f)
+            onLand = { setPose(Pose.PIN, 0.9f) }
+        }
+        return true
+    }
+
+    // ---------- dog: chase a ball ----------
+
+    private fun tryChase(l: Ledge): Boolean {
+        if (!species.chasesBall || prop != null) return false
+        val lo = max(l.x1 + halfWidth, edge); val hi = min(l.x2 - halfWidth, screenW - edge)
+        val d = if (hi - x >= x - lo) 1f else -1f
+        if ((if (d > 0) l.x2 - x else x - l.x1) < 120 * dp) return false
+        facing = d
+        prop = Prop(Species.PROP_BALL, x + d * (pawReach + 4 * dp), l.y).also {
+            it.chase = true; it.state = PropState.ROLLING; it.vx = d * rnd(260f, 340f) * dp
+        }
+        chaseTime = 0f
+        setPose(Pose.CHASE)
+        return true
+    }
+
+    private fun updateChase(dt: Float) {
+        chaseTime += dt
+        val b = prop
+        val my = ledge
+        if (b == null || !b.chase || b.state == PropState.LANDED || my == null || chaseTime > 20f) {
+            if (b != null && b.chase && b.state != PropState.HELD) { b.state = PropState.LANDED; b.age = 0f }
+            setPose(Pose.SIT, 2.5f); return
+        }
+        val dir = if (b.x >= x) 1f else -1f
+        facing = dir
+        val step = runSpeed * dt
+        val onMyLedge = (b.state == PropState.ROLLING || b.state == PropState.RESTING) && abs(b.y - y) < 4 * dp && my.covers(b.x)
+        if (onMyLedge) {
+            val dist = abs(b.x - x)
+            // got it, once it has slowed down enough to grab (until then the dog runs alongside)
+            if (dist <= pawReach + 6 * dp && abs(b.vx) < runSpeed * 0.35f) {
+                b.state = PropState.HELD; b.vx = 0f
+                setPose(Pose.CARRY, rnd(2f, 3.5f)); return
+            }
+            x += dir * min(step, max(0f, dist - pawReach))
+            return
+        }
+        // The ball went over the edge: run to the edge, then follow it down if it's within reach.
+        val edgeX = (if (dir > 0) my.x2 - halfWidth * 0.6f else my.x1 + halfWidth * 0.6f).coerceIn(edge, screenW - edge)
+        if (abs(edgeX - x) > step) { x += dir * step; return }
+        x = edgeX
+        if (b.state == PropState.FALLING) return                            // watch it fall
+        val bl = nearestLedge(b.x, b.y, 4 * dp, 0f)
+        val drop = if (bl != null) bl.y - y else -1f
+        if (bl != null && drop in 12 * dp..maxJumpDown && gapTo(bl) <= maxJumpDx) {
+            val lo = max(bl.x1 + halfWidth, edge); val hi = min(bl.x2 - halfWidth, screenW - edge)
+            val toX = if (hi > lo) (b.x - dir * pawReach).coerceIn(lo, hi) else (bl.x1 + bl.x2) / 2
+            startArc(toX, bl.y)
+            onLand = { setPose(Pose.CHASE) }
+        } else {
+            b.state = PropState.LANDED; b.age = 0f                          // out of reach: give up
+            setPose(Pose.SIT, 2.5f)
         }
     }
 
@@ -337,7 +478,10 @@ class PetBrain(
         return true
     }
 
-    private fun startArc(toX: Float, toY: Float) {
+    private fun startArc(
+        toX: Float, toY: Float,
+        crouch: Float = species.crouchTime, height: Float? = null, duration: Float? = null,
+    ) {
         sx = x; sy = y; tx = toX; ty = toY
         val rise = max(0f, sy - ty)
         val dist = kotlin.math.hypot(tx - sx, ty - sy)
@@ -348,9 +492,11 @@ class PetBrain(
             jH = 35 * dp + rise * 0.6f
             jDur = 0.35f + dist / (900 * dp)
         }
-        facing = if (tx >= sx) 1f else -1f
+        height?.let { jH = it }
+        duration?.let { jDur = it }
+        if (abs(tx - sx) > 1f) facing = if (tx >= sx) 1f else -1f
         ledge = null
-        setPose(Pose.CROUCH, species.crouchTime)
+        setPose(Pose.CROUCH, crouch)
     }
 
     private fun gapTo(l: Ledge): Float = when {
@@ -364,6 +510,9 @@ class PetBrain(
         pose = p; poseTime = t; timer = 1e9f; this.special = special; specialSeed = seed
     }
     fun debugSetProp(p: Prop?) { prop = p }
+    /** Start a pounce / ball chase right now, if this species can and there's room (tests). */
+    fun debugPounce(): Boolean = ledge?.let { tryPounce(it) } ?: false
+    fun debugChase(): Boolean = ledge?.let { tryChase(it) } ?: false
 
     /** Progress through the current jump/flight. */
     fun jumpProgress(): Float = if (pose == Pose.JUMP) min(1f, poseTime / jDur) else 0f
@@ -372,5 +521,7 @@ class PetBrain(
         /** Knock-off animation: one paw tap every KNOCK_CYCLE seconds; the push lands at TAP_AT into each cycle. */
         const val KNOCK_CYCLE = 1.3f
         const val TAP_AT = 0.3f
+        /** Chase ball rolling friction, dp/s². */
+        const val BALL_FRICTION_DP = 80f
     }
 }

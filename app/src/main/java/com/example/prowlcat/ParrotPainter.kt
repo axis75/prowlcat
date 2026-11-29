@@ -24,6 +24,7 @@ class ParrotPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotl
         when (pose) {
             Pose.WALK -> { c.translate(0f, -abs(sin(t * 8f)) * 1.5f); c.rotate(sin(t * 8f) * 8f, 0f, 0f); drawPerched(c, t, Eyes.OPEN) }
             Pose.CROUCH -> { c.scale(1.05f, 0.9f); drawPerched(c, t, Eyes.WIDE) }
+            Pose.STALK, Pose.PIN, Pose.CHASE, Pose.CARRY -> drawPerched(c, t, Eyes.OPEN)   // (not used by the parrot)
             Pose.KNOCK -> { val e = knockExt(t); drawPerched(c, t, Eyes.OPEN, headDx = e * 3f, headDy = e * 4f, headRot = e * 25f + knockLook(t)) }
             Pose.RUN, Pose.JUMP -> drawFlying(c, t, flap = 16f, lean = 65f)
             Pose.FALL -> drawFlying(c, t, flap = 24f, lean = 25f)

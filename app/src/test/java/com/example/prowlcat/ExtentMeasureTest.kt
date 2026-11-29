@@ -24,6 +24,8 @@ class ExtentMeasureTest {
             val brain = PetBrain(dp, sp); val painter = PetPainter.forSpecies(dp, brain)
             val poses = mutableListOf(Pose.SIT to 0, Pose.WALK to 0, Pose.RUN to 0, Pose.SLEEP to 0, Pose.CROUCH to 0)
             if (sp.knockProps.isNotEmpty()) poses += Pose.KNOCK to 0
+            if (sp.pounces) { poses += Pose.STALK to 0; poses += Pose.PIN to 0 }
+            if (sp.chasesBall) { poses += Pose.CHASE to 0; poses += Pose.CARRY to 0 }
             sp.specials.indices.forEach { poses += Pose.SPECIAL to it }
             val lines = mutableListOf<String>()
             var top = 0f; var side = 0f

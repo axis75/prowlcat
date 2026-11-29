@@ -43,6 +43,14 @@ class DogPainter(dp: Float, brain: PetBrain, rng: kotlin.random.Random = kotlin.
                 2 -> drawScratch(c, t)
                 else -> drawPlayBow(c, t)
             }
+            Pose.CHASE -> drawRun(c, t * 22f)
+            Pose.CARRY -> {
+                // proud sit, tail going, ball in the mouth
+                drawSitting(c, t, wag = 18f, tongue = false, eyes = Eyes.HAPPY, tilt = sin(t * 2.5f) * 5f)
+                drawBallLocal(c, 4.6f, -24.5f)
+            }
+            Pose.STALK -> drawStanding(c, t, walkPhase = t * 5f, crouch = 3f, wag = 2f)   // (cat behaviour)
+            Pose.PIN -> drawFrontLow(c, t, drop = 8f, dig = false)
         }
     }
 

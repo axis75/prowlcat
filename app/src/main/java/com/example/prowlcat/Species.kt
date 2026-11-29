@@ -38,6 +38,10 @@ class Species(
      */
     val topExtentDp: Float,
     val sideExtentDp: Float,
+    /** Stalks and pounces on a toy mouse (weight [wPounce]). */
+    val pounces: Boolean = false, val wPounce: Float = 0f,
+    /** Chases a rolling ball (weight [wChase]). */
+    val chasesBall: Boolean = false, val wChase: Float = 0f,
 ) {
     companion object {
         val CAT = Species(
@@ -51,6 +55,7 @@ class Species(
             ),
             knockProps = listOf(PROP_MUG, PROP_PLANT, PROP_YARN),
             topExtentDp = 55f, sideExtentDp = 35f,   // measured: biscuit hearts; running tail
+            pounces = true, wPounce = .08f,
         )
         val DOG = Species(
             "dog", "Dog", halfWidthDp = 24f, walkSpeedDp = 65f, runSpeedDp = 240f, flies = false,
@@ -65,6 +70,7 @@ class Species(
             ),
             knockProps = listOf(PROP_BALL, PROP_BONE),
             topExtentDp = 45f, sideExtentDp = 39f,   // measured: scratching paw; play bow
+            chasesBall = true, wChase = .09f,
         )
         val OTTER = Species(
             "otter", "Otter", halfWidthDp = 26f, walkSpeedDp = 45f, runSpeedDp = 260f, flies = false,
@@ -116,5 +122,6 @@ class Species(
         const val PROP_BALL = 3
         const val PROP_BONE = 4
         const val PROP_CRACKER = 5
+        const val PROP_MOUSE = 6
     }
 }

@@ -27,8 +27,8 @@ Pick a cat, a dog, an otter, an owl or a parrot. Each has its own way of moving 
 
 | | Gets around by | Party pieces | Knocks off |
 |---|---|---|---|
-| **Cat** | Walking, zoomies, jumping | Making biscuits, batting at the air | Mugs, pot plants, yarn |
-| **Dog** | Trotting, galloping (ears flying), jumping | Wag and pant, digging, scratching an ear, play-bow ("woof!") | Balls, bones |
+| **Cat** | Walking, zoomies, jumping | Stalking and pouncing on a toy mouse, making biscuits, batting at the air | Mugs, pot plants, yarn |
+| **Dog** | Trotting, galloping (ears flying), jumping | Chasing a ball (and jumping down after it if it rolls off a ledge), wag and pant, digging, scratching an ear, play-bow ("woof!") | Balls, bones |
 | **Otter** | Waddling, belly-sliding, jumping | Juggling a pebble, grooming, cracking a shell on its tummy; sleeps on its back | n/a |
 | **Owl** | Hopping and flying; flutters down instead of falling | Hooting, big quizzical head tilts, wing stretches | n/a |
 | **Parrot** | Side-stepping and flying | Dancing, talking in speech bubbles, hanging upside down, preening | Crackers, mugs |

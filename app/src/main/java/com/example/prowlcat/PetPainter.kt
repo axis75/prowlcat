@@ -69,6 +69,8 @@ abstract class PetPainter(
     private val pBone = fill(Color.rgb(0xF6, 0xEC, 0xD6))
     private val pCracker = fill(Color.rgb(0xE6, 0xB8, 0x6A))
     private val pCrackerDot = fill(Color.rgb(0xB5, 0x84, 0x3C))
+    private val pMouse = fill(Color.rgb(0xB8, 0xB8, 0xC2))
+    private val pMouseTail = stroke(Color.rgb(0xE8, 0x9A, 0xA8), 0.9f)
 
     private val ledgePaint = Paint().apply { color = Color.argb(160, 255, 0, 160); strokeWidth = 2 * dp }
     private val debugPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -210,7 +212,7 @@ abstract class PetPainter(
 
     fun drawProp(c: Canvas, p: Prop) {
         val a = p.alpha
-        if (a <= 0f) return
+        if (a <= 0f || p.state == PropState.HELD) return   // a held ball is drawn by the dog
         val layer = if (a < 1f) c.saveLayerAlpha(null, (a * 255).toInt()) else c.save()
         c.translate(p.x, p.y)
         c.scale(dp, dp)
@@ -235,11 +237,17 @@ abstract class PetPainter(
                 c.drawCircle(0f, -5f, 5f, pLine)
                 path.reset(); path.moveTo(4f, -2f); path.quadTo(8f, 0f, 10f, -0.3f); c.drawPath(path, pYarnLine)
             }
-            Species.PROP_BALL -> {
-                c.drawCircle(0f, -4.6f, 4.6f, pBall)
-                path.reset(); path.moveTo(-4.3f, -6f); path.quadTo(0f, -3.2f, 4.3f, -6f); c.drawPath(path, pBallStripe)
-                c.drawCircle(0f, -4.6f, 4.6f, pLine)
-                c.drawCircle(-1.6f, -6.8f, 1f, pShine)
+            Species.PROP_BALL -> drawBallLocal(c, 0f, -4.6f)
+            Species.PROP_MOUSE -> {
+                // toy mouse, facing p.dir
+                c.scale(p.dir, 1f)
+                path.reset(); path.moveTo(-5.5f, -2f); path.quadTo(-10f, -6f, -12.5f, -1.5f); c.drawPath(path, pMouseTail)
+                oval(c, -6f, -6.4f, 4f, 0f, pMouse)
+                path.reset(); path.moveTo(2.5f, -4.8f); path.lineTo(7.4f, -1.6f); path.lineTo(2.5f, -0.4f); path.close()
+                fillPath(c, path, pMouse)
+                c.drawCircle(7.3f, -1.7f, 0.9f, pNose)
+                circle(c, 0.5f, -6.2f, 2.1f, pMouse); c.drawCircle(0.5f, -6.2f, 1.1f, pPink)
+                c.drawCircle(3.6f, -3.4f, 0.65f, pEye)
             }
             Species.PROP_BONE -> {
                 c.drawRect(-4.5f, -3.4f, 4.5f, -1.4f, pBone)
@@ -254,6 +262,14 @@ abstract class PetPainter(
             }
         }
         c.restoreToCount(layer)
+    }
+
+    /** The red ball, centred at (cx, cy) in the current units (dp inside a pet or prop frame). */
+    protected fun drawBallLocal(c: Canvas, cx: Float, cy: Float) {
+        c.drawCircle(cx, cy, 4.6f, pBall)
+        path.reset(); path.moveTo(cx - 4.3f, cy - 1.4f); path.quadTo(cx, cy + 1.4f, cx + 4.3f, cy - 1.4f); c.drawPath(path, pBallStripe)
+        c.drawCircle(cx, cy, 4.6f, pLine)
+        c.drawCircle(cx - 1.6f, cy - 2.2f, 1f, pShine)
     }
 
     private fun boneKnobs(c: Canvas, p: Paint) {

@@ -192,3 +192,40 @@ Robolectric's small text-layout cache. Measured pose by pose (as the app draws),
 
 Frame rates and window-move rates are unchanged. Brain and painters now take an optional seeded `Random`
 (for reproducible tests and the README animations).
+
+## 12. Change in 2.5 (versionCode 12): cat pounces, dog chases a ball
+New generic poses: `STALK`, `PIN` (cat), `CHASE`, `CARRY` (dog), all grounded. New prop kind `PROP_MOUSE` (toy mouse),
+new prop states `ROLLING` and `HELD`, and new `Species` fields `pounces` / `wPounce`, `chasesBall` / `wChase`
+(cat `wPounce` = .08, dog `wChase` = .09; 0 for the others).
+
+### 12.1 Cat: stalk and pounce
+1. Needs ≥ 110 dp of usable ledge on one side (it picks the roomier side). A toy mouse appears 110–170 dp away, facing the cat.
+2. **STALK** towards it at 22 dp/s, stopping 55–75 dp short.
+3. **Crouch** (butt wiggle) for 0.8–1.2 s, then a low, quick leap: arc height 16 dp, 0.34 s. It lands 0.8 × paw reach
+   behind the mouse, so the front paws come down on it.
+4. **PIN** for 0.9 s (front paws stretched over the mouse, tail flicking, ^ ^ eyes). The mouse then fades out over
+   1 s and the cat sits for 2–3.5 s.
+
+### 12.2 Dog: chase a ball
+1. Needs ≥ 120 dp to the end of the ledge on one side. The ball starts at the dog's nose, rolling away at 260–340 dp/s.
+2. **Rolling ball:** friction 80 dp/s², spins to match its speed, bounces off the screen sides (× 0.5). Off a ledge
+   end it falls with the usual gravity; it bounces once if the impact is above 350 dp/s, then keeps rolling at
+   80% of its speed on the ledge it lands on. It stops below 6 dp/s.
+3. **CHASE** (60 fps) at the dog's run speed (240 dp/s). It grabs the ball once within paw reach + 6 dp *and* the
+   ball has slowed below 35% of the run speed; until then it runs alongside. Then **CARRY**: sitting with the ball in
+   its mouth for 2–3.5 s, after which it drops the ball in front (where it fades) and sits.
+4. **If the ball goes over the edge:** the dog runs to the edge and watches it fall. When the ball is on a ledge 12 dp
+   to the jump-down limit (500 dp) below and within horizontal reach, the dog jumps down near it and carries on chasing.
+   Otherwise it gives up (sits; the ball fades). The chase also gives up after 20 s.
+5. A held ball is drawn by the dog painter (`drawBallLocal`), not in the prop window. If the dog leaves `CARRY` any
+   other way (its ledge vanishes), the ball is dropped and falls.
+
+Tap during either: abandoned (the prop is removed unless it's mid-fall). Landing callbacks (`onLand`) are cleared
+whenever a jump lands nowhere or the pet starts falling.
+
+**Tests:** `catPouncesAndPinsTheMouse` (paws within 8 dp of the mouse), `dogCatchesBallOnTheSameLedge`,
+`dogFollowsBallDownToALowerLedge` (the ball goes over the edge; the dog catches it on the ledge below),
+`dogGivesUpWhenTheBallFallsOutOfReach`, and the 30-minute roam test now requires STALK and PIN for the cat and
+CHASE and CARRY for the dog (seeded). Measured: dog average fps ≈ 29–30 (was ≈ 24; chasing runs at 60 fps); the
+other species are unchanged. README animations: the clip picker now tries 6 seeds × 5 min per pet and rewards a
+landed pounce or a caught ball.

@@ -17,7 +17,7 @@ import kotlin.math.abs
  *  - hit window: invisible touch target over the cat, moved at most 10x/s;
  *  - debug window: full screen, exists only while "show ledges" is on, redrawn only after scans.
  *
- * Frame rate adapts to what the cat is doing (see [targetFps]).
+ * Frame rate adapts to what the pet is doing (see [targetFps]).
  */
 class PetEngine(
     private val ctx: Context,
@@ -118,10 +118,11 @@ class PetEngine(
 
     /** Fast motion gets 60 fps, other movement 30, sitting/sleeping (most of the time) 12. */
     private fun targetFps(): Int {
-        if (brain.prop?.state == PropState.FALLING) return 60
+        val ps = brain.prop?.state
+        if (ps == PropState.FALLING || ps == PropState.ROLLING) return 60
         return when (brain.pose) {
-            Pose.JUMP, Pose.FALL, Pose.RUN -> 60
-            Pose.WALK, Pose.CROUCH, Pose.KNOCK, Pose.SPECIAL -> 30
+            Pose.JUMP, Pose.FALL, Pose.RUN, Pose.CHASE -> 60
+            Pose.WALK, Pose.CROUCH, Pose.KNOCK, Pose.SPECIAL, Pose.STALK, Pose.PIN, Pose.CARRY -> 30
             Pose.SIT, Pose.SLEEP -> 12
         }
     }
@@ -140,7 +141,7 @@ class PetEngine(
 
         catWin.follow(brain.x, brain.y)
         val p = brain.prop
-        if (p != null) { if (!propWin.attached) propWin.attach(p.x, p.y); propWin.follow(p.x, p.y) }
+        if (p != null && p.state != PropState.HELD) { if (!propWin.attached) propWin.attach(p.x, p.y); propWin.follow(p.x, p.y) }
         else if (propWin.attached) propWin.detach()
         positionHit(force = false)
 

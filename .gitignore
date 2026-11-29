@@ -3,3 +3,8 @@ app/build/
 .gradle/
 local.properties
 *.apk
+
+# release signing: never commit
+keystore.properties
+*.jks
+*.keystore

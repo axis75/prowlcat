@@ -78,7 +78,7 @@ jobs:
         if: env.TAG == ''
         continue-on-error: true
         with:
-          retention-days: 3
+          retention-days: 1
           name: ProwlCat-${{ steps.version.outputs.version }}
           path: ProwlCat-${{ steps.version.outputs.version }}.apk
 
